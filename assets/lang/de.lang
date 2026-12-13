@@ -1,0 +1,117 @@
+# Texte der Oberfläche der Engine (Widgetschicht), Sprache Deutsch.
+# Zeilen `schlüssel = Text`; `{name}` ist ein Platzhalter; `\n` Zeilenwechsel.
+
+language.name = Deutsch
+
+# --- ui_widgets_catalog.fnl ---
+w.catalog.curve_linear = Linear
+w.catalog.curve_exp = Exp.
+w.catalog.curve_sine = Sinus
+w.catalog.curve_grid = Raster
+w.common.cancel = Abbrechen
+w.common.ok = OK
+w.common.open = Öffnen
+w.common.clear = Leeren
+w.common.search = Suchen
+
+# --- ui_widgets_data_browser.fnl ---
+w.data_browser.no_directory_error = kein Verzeichnis: {path} ({error})
+w.data_browser.no_directory = kein Verzeichnis: {path}
+w.data_browser.folder = Ordner
+w.data_browser.file = Datei
+w.data_browser.entry = {kind}: {name}{size}
+w.data_browser.entry_loaded = {kind}: {name}{size}  ·  geladen
+w.data_browser.no_selection = Keine Auswahl
+
+# --- ui_widgets_data.fnl ---
+w.data.column = Spalte {n}
+
+# --- ui_widgets_search_menu.fnl ---
+w.search_menu.palette_title = Befehlspalette
+
+# --- ui_widgets_form.fnl ---
+w.form.search_no_target = kein Ziel
+w.form.search_no_match = kein Treffer
+w.form.search_matches = {n} Treffer
+
+# --- ui_widgets_form_value.fnl ---
+w.form_value.pipette_hint = Farbe aus dem Bild aufnehmen
+w.form_value.pipette_title = Pipette
+
+# --- ui_widgets_form_vector.fnl ---
+w.form_vector.not_a_number = keine Zahl
+
+# --- ui_widgets_window_bar.fnl ---
+w.window_bar.overflow_hint = Weitere Werkzeuge
+w.window_bar.overflow_title = Überlauf
+
+# --- ui_widgets_form_knob.fnl ---
+w.editor.drag_value = Wert ziehen
+
+# --- ui_widgets_graph.fnl, ui_widgets_timeline*.fnl, ui_widgets_curves.fnl ---
+w.graph.arrange = Anordnen
+w.graph.fit = Einpassen
+w.graph.raster = Raster (Knoten rasten ein)
+w.graph.align = Am Raster ausrichten
+w.graph.align_hint = Am Raster ausrichten: jeden Knoten auf den nächsten Rasterpunkt setzen
+w.graph.zoom = {n} %
+w.timeline.seconds = Sekunden statt Bilder (Strg+T)
+w.timeline.fit = Auswahl oder alles einpassen (F)
+w.timeline.to_start = Zum Anfang des Wiedergabebereichs (Pos1)
+w.timeline.play = Abspielen / Pause (Leertaste)
+w.timeline.stop = Stopp: zurück zum Anfang
+w.timeline.to_end = Zum Ende des Wiedergabebereichs (Ende)
+w.timeline.loop = Schleife
+w.timeline.rename = Umbenennen
+w.timeline.move_up = Nach oben
+w.timeline.move_down = Nach unten
+w.timeline.delete_track = Spur löschen
+w.timeline.delete_group = Gruppe löschen
+w.timeline.markers = Marken
+w.timeline.marker_default = Marke
+w.timeline.marker_rename = Umbenennen
+w.timeline.marker_loop = Als Schleife
+w.timeline.marker_color = Farbe
+w.timeline.marker_delete = Marke löschen
+w.timeline.color_gray = Grau
+w.timeline.color_red = Rot
+w.timeline.color_olive = Oliv
+w.timeline.color_green = Grün
+w.timeline.color_teal = Türkis
+w.timeline.color_blue = Blau
+w.timeline.color_violet = Violett
+w.timeline.color_pink = Rosa
+w.timeline.frame_back = Bild zurück (←)
+w.timeline.frame_forward = Bild vor (→)
+w.curves.part = {track} · {part}
+w.curves.auto = Auto
+w.curves.flat = Flach
+w.curves.free = Frei
+w.curves.broken = Gebrochen
+w.curves.smooth = Glatt
+w.curves.linear = Linear
+w.curves.step = Stufe
+w.curves.auto_hint = Tangenten automatisch: ohne Überschwingen, waagerecht an Höchst- und Tiefpunkten
+w.curves.flat_hint = Tangenten waagerecht
+w.curves.free_hint = Tangenten frei: beide Griffe in einer Linie
+w.curves.broken_hint = Tangenten gebrochen: jeder Griff für sich
+w.curves.smooth_hint = Abschnitt nach dem Schlüssel glatt (mit Tangenten)
+w.curves.linear_hint = Abschnitt nach dem Schlüssel gerade
+w.curves.step_hint = Abschnitt nach dem Schlüssel hält den Wert
+w.curves.fit = Auswahl oder alles einpassen (F)
+w.curves.fit_label = Einpassen
+w.curves.more = Weitere Befehle: Interpolation und Einpassen
+w.curves.empty = Keine Kurven
+w.graph.reason.same-side = Nur Ausgang mit Eingang verbinden
+w.graph.reason.self = Ein Knoten verbindet sich nicht mit sich selbst
+w.graph.reason.kind = Die Arten der Anschlüsse passen nicht
+w.graph.reason.cycle = Das ergäbe einen Kreis
+w.graph.reason.exists = Diese Verbindung besteht schon
+w.graph.reason.refused = Abgelehnt
+
+# --- ui_widgets_game_menu.fnl ---
+w.game_menu.on = an
+w.game_menu.off = aus
+
+# --- ui_widgets_data_tiles.fnl ---
+w.data_tiles.column_name = Name

@@ -1,0 +1,117 @@
+# Texte der Oberfläche der Engine (Widgetschicht), Sprache English.
+# Zeilen `schlüssel = Text`; `{name}` ist ein Platzhalter; `\n` Zeilenwechsel.
+
+language.name = English
+
+# --- ui_widgets_catalog.fnl ---
+w.catalog.curve_linear = Linear
+w.catalog.curve_exp = Exp.
+w.catalog.curve_sine = Sine
+w.catalog.curve_grid = Grid
+w.common.cancel = Cancel
+w.common.ok = OK
+w.common.open = Open
+w.common.clear = Clear
+w.common.search = Search
+
+# --- ui_widgets_data_browser.fnl ---
+w.data_browser.no_directory_error = Not a directory: {path} ({error})
+w.data_browser.no_directory = Not a directory: {path}
+w.data_browser.folder = Folder
+w.data_browser.file = File
+w.data_browser.entry = {kind}: {name}{size}
+w.data_browser.entry_loaded = {kind}: {name}{size}  ·  loaded
+w.data_browser.no_selection = No selection
+
+# --- ui_widgets_data.fnl ---
+w.data.column = Column {n}
+
+# --- ui_widgets_search_menu.fnl ---
+w.search_menu.palette_title = Command palette
+
+# --- ui_widgets_form.fnl ---
+w.form.search_no_target = No target
+w.form.search_no_match = No match
+w.form.search_matches = {n} matches
+
+# --- ui_widgets_form_value.fnl ---
+w.form_value.pipette_hint = Pick a color from the screen
+w.form_value.pipette_title = Eyedropper
+
+# --- ui_widgets_form_vector.fnl ---
+w.form_vector.not_a_number = Not a number
+
+# --- ui_widgets_window_bar.fnl ---
+w.window_bar.overflow_hint = More tools
+w.window_bar.overflow_title = Overflow
+
+# --- ui_widgets_form_knob.fnl ---
+w.editor.drag_value = Drag value
+
+# --- ui_widgets_graph.fnl, ui_widgets_timeline*.fnl, ui_widgets_curves.fnl ---
+w.graph.arrange = Arrange
+w.graph.fit = Fit
+w.graph.raster = Grid (nodes snap)
+w.graph.align = Align to grid
+w.graph.align_hint = Align to grid: move every node to the nearest grid point
+w.graph.zoom = {n} %
+w.timeline.seconds = Seconds instead of frames (Ctrl+T)
+w.timeline.fit = Frame selection or all (F)
+w.timeline.to_start = Jump to start of playback range (Home)
+w.timeline.play = Play / pause (Space)
+w.timeline.stop = Stop: back to start
+w.timeline.to_end = Jump to end of playback range (End)
+w.timeline.loop = Loop
+w.timeline.rename = Rename
+w.timeline.move_up = Move up
+w.timeline.move_down = Move down
+w.timeline.delete_track = Delete track
+w.timeline.delete_group = Delete group
+w.timeline.markers = Markers
+w.timeline.marker_default = Marker
+w.timeline.marker_rename = Rename
+w.timeline.marker_loop = Set as loop
+w.timeline.marker_color = Color
+w.timeline.marker_delete = Delete marker
+w.timeline.color_gray = Gray
+w.timeline.color_red = Red
+w.timeline.color_olive = Olive
+w.timeline.color_green = Green
+w.timeline.color_teal = Teal
+w.timeline.color_blue = Blue
+w.timeline.color_violet = Violet
+w.timeline.color_pink = Pink
+w.timeline.frame_back = Previous frame (←)
+w.timeline.frame_forward = Next frame (→)
+w.curves.part = {track} · {part}
+w.curves.auto = Auto
+w.curves.flat = Flat
+w.curves.free = Free
+w.curves.broken = Broken
+w.curves.smooth = Smooth
+w.curves.linear = Linear
+w.curves.step = Constant
+w.curves.auto_hint = Automatic tangents: no overshoot, flat at peaks and valleys
+w.curves.flat_hint = Flat tangents
+w.curves.free_hint = Free tangents: both handles in line
+w.curves.broken_hint = Broken tangents: each handle on its own
+w.curves.smooth_hint = Segment after the key smooth (with tangents)
+w.curves.linear_hint = Segment after the key straight
+w.curves.step_hint = Segment after the key holds the value
+w.curves.fit = Frame selection or all (F)
+w.curves.fit_label = Frame all
+w.curves.more = More commands: interpolation and framing
+w.curves.empty = No curves
+w.graph.reason.same-side = Connect an output to an input
+w.graph.reason.self = A node does not connect to itself
+w.graph.reason.kind = The kinds of these sockets do not match
+w.graph.reason.cycle = That would close a cycle
+w.graph.reason.exists = This connection already exists
+w.graph.reason.refused = Refused
+
+# --- ui_widgets_game_menu.fnl ---
+w.game_menu.on = on
+w.game_menu.off = off
+
+# --- ui_widgets_data_tiles.fnl ---
+w.data_tiles.column_name = Name

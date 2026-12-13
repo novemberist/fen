@@ -1,0 +1,9 @@
+ui 1
+# Anzeige eines Spiels: Text oben links, Balken oben rechts, Hinweis unten in der Mitte, ein Etikett in der Mitte und
+# ein verborgener Text.
+anchor #hud layer=2
+  text #score anchor=top-left offset-x=24 offset-y=20 size=26
+  bar #health anchor=top-right offset-x=-24 offset-y=24 width=200 height=18 value=1 color=0.8,0.2,0.15,0.95
+  text #hint anchor=bottom offset-y=-28 size=26 text="unten"
+  label #center anchor=center text="Mitte" size=30
+  text #result anchor=top offset-y=150 size=34 text="Ergebnis" hidden=true

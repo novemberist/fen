@@ -1,0 +1,17 @@
+# Beispiel einer Oberfläche als Textdatei. Die Statuszeile kommt aus einer eigenen Datei (include); alle
+# ui-Eigenschaften kommen vor.
+ui 1
+line #root owner=window units=dp layer=4 rect=0,0,1280,720 dir=column style=window shortcut.open=opened shortcut.save=saved
+  line #header padding=6 gap=4 dir=row style=toolbar
+    text #title style=heading size=20 text="Werkzeuge"
+    free #gap grow=1
+    box #play width=32 height=32 style=button symbol=play symbol-size=24 pointer.hit=true pointer.cursor=pointer on-event=play
+  line #body grow=1 gap=8 dir=row
+    text #tree width=240 wrap=true style=panel text="Szene" focusable=true focus-right=side
+    line #side grow=1 padding=8 gap=6 dir=column style=panel
+      text #name style=body size=13 text="Name"
+      text #field width=200 style=entry size=13 text="Kiste" text-edit.max-length=200 text-edit.multiline=true text-edit.on-change=field-changed caret-color=1,1,1,1 selection-color=0.3,0.5,0.9,0.5 focusable=true takes-arrows=true
+      box #strip width=200 height=8 color=0.2,0.3,0.4,1 radius=4
+    line #list width=300 height=300 scroll=0,0 style=card pointer.hit=true
+      text #row style=body size=13 text="Zeile"
+  include parts/status.ui

@@ -1,0 +1,5 @@
+# Statuszeile als eigener Teil; example.ui schließt sie ein.
+ui 1
+line #status height=24 padding=4 gap=6 dir=row style=headerbar
+  text #message style=dim size=13 text="Bereit"
+  box #dot width=12 height=12 color=0.2,0.8,0.3,1 radius=6

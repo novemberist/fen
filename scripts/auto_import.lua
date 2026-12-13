@@ -2,8 +2,8 @@
 -- globaler Name ist, wird in den zehn Standardschichten (Satz A) nachgeschlagen. Treffer werden ein Vorspann aus
 -- echten local-Zeilen und import-macros in Zeile 1 vor der Quelle; Zeilen der Quelle verschieben sich nicht.
 --
---   Satz A:        things scenes worlds controllers actions movers npcs effects dice
---   Modultabellen: engine und die Schichten unter ihrem Namen, etwa engine.position-x
+--   Satz A:        things scenes worlds controllers actions movers npcs effects ui_game dice
+--   Modultabellen: engine und die Schichten unter ihrem Namen (ui-game für ui_game), etwa engine.position-x
 --   Makros:        abstract struct mutable-struct component generic method (types-macros), when-let if-let
 --                  (core-macros); nur in Rufstellung
 --
@@ -11,7 +11,8 @@
 -- Eine Quelle, die ohne Auflösung übersetzt (vollständiger Kopf), ergibt dasselbe Lua wie ohne dieses Modul: Erst wenn
 -- das Übersetzen an einem unbekannten Namen scheitert, wird aufgelöst. Fehler: mehrdeutige Namen (zwei Schichten, zwei
 -- Werte) mit Kandidaten; ein aufgelöster Name, den die Datei später auf oberster Ebene selbst definiert (Verwendung
--- vor der Definition); unbekannte Namen wie ohne dieses Modul, dazu ein Vorschlag aus Satz A, Makros und den eigenen Namen.
+-- vor der Definition); unbekannte Namen wie ohne dieses Modul, dazu ein Vorschlag aus Satz A, Makros und den eigenen
+-- Namen.
 --
 -- Reines Lua ohne Fennel beim Laden (tools/layer_names.lua liest nur die Listen); Fennel kommt über install/resolve
 -- als Argument. Benutzt von tools/fennel_compile.lua (Bau, PUC Lua), scripts/dev_bootstrap.lua (Entwicklungsmodus,
@@ -21,13 +22,14 @@ local M = {}
 -- resolve ändert, zählt ihn hoch.
 M.RULES = "name-guard-1"
 
-M.LAYERS = {"things", "scenes", "worlds", "controllers", "actions", "movers", "npcs", "effects", "dice"}
+M.LAYERS = {"things", "scenes", "worlds", "controllers", "actions", "movers", "npcs", "effects", "ui_game", "dice"}
 M.MODULES = {engine = "engine", things = "things", scenes = "scenes", worlds = "worlds", controllers = "controllers",
-             actions = "actions", movers = "movers", npcs = "npcs", effects = "effects", dice = "dice"}
+             actions = "actions", movers = "movers", npcs = "npcs", effects = "effects", ["ui-game"] = "ui_game",
+             dice = "dice"}
 -- Schichten außerhalb von Satz A: nur für den Hinweis bei einem unbekannten Namen, nie aufgelöst.
-M.HINT_LAYERS = {"timers", "signals", "countdowns", "saves", "snapshots", "tags", "zones", "decals", "vehicles",
-                 "puppets", "lang", "animation_graphs", "entity_scripts", "component_types", "keys", "types", "switches",
-                 "data_tables"}
+M.HINT_LAYERS = {"timers", "signals", "countdowns", "sequences", "saves", "snapshots", "tags", "zones", "decals",
+                 "vehicles", "puppets", "lang", "animation_graphs", "entity_scripts", "component_types", "ui", "keys",
+                 "types", "switches", "data_tables"}
 M.MACRO_MODULES = {{"types-macros", {"abstract", "struct", "mutable-struct", "component", "generic", "method"}},
                    {"core-macros", {"when-let", "if-let"}}}
 M.MACROS = {}
@@ -309,13 +311,12 @@ local function header_of(macros, tables, by_layer)
   return table.concat(parts, " ")
 end
 
--- Schutz der Schichtnamen: Ein Name,
--- den erst der Vorspann bindet, darf gelesen und aufgerufen, aber nicht neu belegt werden. Ein Prüfdurchgang übersetzt
--- Vorspann und Quelle mit einem Plugin; die Haken call (Sonderformen mit dem Bereich an ihrer Stelle) und macroexpand
--- (match) sehen jede Bindung und jedes set, bevor Fennel sie ausführt. Ein Name gehört dem Vorspann, wenn seine
--- Bindung an der Stelle ein Symbol des Vorspanns ist (Zeile 1, Byte bis zu seiner Länge) oder in der REPL ein Name,
--- den ein früherer Vorspann als REPL-Local angelegt hat (known). Wer den Namen im Kopf holt oder selbst definiert,
--- ist nie betroffen: Dann bindet ihn nicht der Vorspann.
+-- Schutz der Schichtnamen: Ein Name, den erst der Vorspann bindet, darf gelesen und aufgerufen, aber nicht neu belegt
+-- werden. Ein Prüfdurchgang übersetzt Vorspann und Quelle mit einem Plugin; die Haken call (Sonderformen mit dem
+-- Bereich an ihrer Stelle) und macroexpand (match) sehen jede Bindung und jedes set, bevor Fennel sie ausführt. Ein
+-- Name gehört dem Vorspann, wenn seine Bindung an der Stelle ein Symbol des Vorspanns ist (Zeile 1, Byte bis zu seiner
+-- Länge) oder in der REPL ein Name, den ein früherer Vorspann als REPL-Local angelegt hat (known). Wer den Namen im
+-- Kopf holt oder selbst definiert, ist nie betroffen: Dann bindet ihn nicht der Vorspann.
 -- Formen: set (auch set-forcibly! und Ziele in Tabellen); Muster in match (match-try): ein Name des Vorspanns
 -- vergleicht dort, statt zu binden; dazu die verdeckenden Formen local, var, let (with-open), Parameter von fn, lambda
 -- und λ, each und for. GUARDED nennt, welche davon ein Fehler sind (die übrigen zählt nur die Messung).

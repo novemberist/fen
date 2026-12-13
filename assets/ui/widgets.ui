@@ -1,0 +1,17 @@
+# Übliche Widgets als Widgetzeilen. Menüleiste, Liste, Baum, Zeitleiste und Knotenfläche setzt das Skript in die
+# freien Anker (Inhalt aus Daten).
+ui 1
+free #root owner=window units=dp layer=4 rect=0,0,1280,720
+  box #background rect=0,0,1280,720 style=window
+  free #menu rect=0,0,1280,28
+  window #tool rect=24,44,600,360 title="Widgets"
+    push-button #save rect=40,96,160,32 text="Save" on-click=saved
+    check #grid rect=216,98,160,28 text="Grid" checked=true
+    text-field #name rect=40,140,260,32 text="" placeholder="Name" on-change=named
+    slider #amount rect=320,144,240,24 text="40 %"
+    number #count rect=40,184,160,32 text="3"
+    choice #mode rect=216,184,160,32 text="Linear"
+    free #list rect=40,228,260,160
+    free #tree rect=320,228,280,160
+  free #timeline rect=24,420,1232,280
+  free #graph rect=648,44,608,360
