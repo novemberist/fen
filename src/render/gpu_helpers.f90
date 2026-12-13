@@ -6,7 +6,7 @@ module gpu_helpers
     use :: sdl3_gpu
     use :: sdl3_stdinc, only: uint32
     use :: load_timing, only: load_scope, load_enter, LOAD_TIME_PIPELINES, LOAD_TIME_UPLOAD
-    use :: spirv_patch, only: set_spec_constants, set_affine_uv
+    use :: spirv_patch, only: set_spec_constants
     implicit none
     private
 
@@ -223,7 +223,7 @@ contains
     ! specialization: Werte der Spezialisierungskonstanten mit SpecId 0, 1, …, als Vorgaben in die SPIR-V geschrieben
     ! (spirv_patch; SDL3 GPU reicht keine Spezialisierung durch). Ohne Angabe geht die Datei unverändert an SDL.
     function load_shader(device, path, stage, num_uniform_buffers, num_samplers, num_storage_buffers, &
-                         specialization, num_storage_textures, affine_uv, strict) result(shader)
+                         specialization, num_storage_textures, strict) result(shader)
         type(c_ptr), intent(in) :: device
         character(len=*), intent(in) :: path
         integer(c_int), intent(in) :: stage
@@ -231,7 +231,6 @@ contains
         integer, intent(in), optional :: num_storage_buffers
         logical, intent(in), optional :: strict
         integer(c_int32_t), intent(in), optional :: specialization(0:)
-        logical, intent(in), optional :: affine_uv
         ! Zahl der Texturen, die der Shader als Speicherbild liest (ohne Angabe 0).
         integer, intent(in), optional :: num_storage_textures
         type(c_ptr) :: shader
@@ -242,7 +241,7 @@ contains
         character(len=:), allocatable :: error
         type(sdl_gpu_shader_create_info) :: info
         integer :: unit, status, file_size
-        logical :: patched, change_uv
+        logical :: patched
 
         type(load_scope) :: load_watch
 
@@ -263,28 +262,16 @@ contains
             print '(2a)', "Shader nicht lesbar: ", path
             return
         end if
-        change_uv = .false.
-        if (present(affine_uv)) change_uv = affine_uv
-        if (present(specialization) .or. change_uv) then
+        if (present(specialization)) then
             if (mod(file_size, 4) /= 0) then
                 print '(2a)', "Shader ist keine SPIR-V: ", path
                 return
             end if
             words = transfer(code, 0_c_int32_t, file_size / 4)
-            if (present(specialization)) then
-                call set_spec_constants(words, specialization, patched, error, strict)
-                if (.not. patched) then
-                    print '(4a)', "Shader nicht spezialisierbar (", path, "): ", error
-                    return
-                end if
-            end if
-            if (change_uv) then
-                call set_affine_uv(words, patched)
-                if (.not. patched) then
-                    print '(2a)', "UV-Eingänge für affine Interpolation fehlen: ", path
-                    return
-                end if
-                file_size = 4*size(words)
+            call set_spec_constants(words, specialization, patched, error, strict)
+            if (.not. patched) then
+                print '(4a)', "Shader nicht spezialisierbar (", path, "): ", error
+                return
             end if
             code = transfer(words, code, file_size)
         end if

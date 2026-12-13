@@ -43,7 +43,7 @@ contains
         ! noch nichts gebunden.
         type(c_ptr) :: bound_extras, bound_vertices, bound_skin, bound_indices, extras
         real(c_float) :: bound_morph(8)
-        logical :: fresh, rebind
+        logical :: fresh
         ! Welche Pipeline ein Auftrag braucht.
         integer, parameter :: PLAIN = 1, SKINNED = 2, CUTOUT = 3, CUTOUT_UV = 4, MASK = 5, MASK_SKINNED = 6, SPECIAL = 7
 
@@ -202,10 +202,9 @@ contains
                 ! Verformungen gelten auch für den Schatten. Speicher-Buffer, Werte der Verformungen, Vertex- und
                 ! Index-Buffer sind für aufeinanderfolgende Aufträge oft dieselben (fast immer no_extras und Nullen,
                 ! bei mehreren Teilen eines Modells auch die Buffer): Gebunden wird nur, was sich geändert hat.
-                rebind = fresh .or. scene%shadow_plain
                 extras = self%no_extras
                 if (c_associated(batch%mesh%extras_buffer)) extras = batch%mesh%extras_buffer
-                if (rebind .or. .not. c_associated(extras, bound_extras)) then
+                if (fresh .or. .not. c_associated(extras, bound_extras)) then
                     storage_buffers(2) = extras
                     ! Mit Maske dahinter Vorrat und Parameter je Exemplar (Eckpunktprogramme).
                     storage_buffers(3) = self%uv_program_buffer
@@ -222,13 +221,13 @@ contains
                     if (batch%mesh%weighted_skin_normals .or. batch%mesh%skin_directions) &
                         morph(5) = real(batch%weights_offset - batch%mesh%skin_world_back, c_float)
                     if (batch%mesh%weighted_skin_normals) morph(6) = 1.0_c_float
-                    if (rebind .or. any(morph /= bound_morph)) &
+                    if (fresh .or. any(morph /= bound_morph)) &
                         call sdl_push_gpu_vertex_uniform_data(command_buffer, 1_uint32, c_loc(morph), 32_uint32)
-                else if (rebind .or. any(morph /= bound_morph)) then
+                else if (fresh .or. any(morph /= bound_morph)) then
                     call sdl_push_gpu_vertex_uniform_data(command_buffer, 1_uint32, c_loc(morph), 16_uint32)
                 end if
                 bound_morph = morph
-                if (rebind .or. .not. c_associated(batch%mesh%vertex_buffer, bound_vertices) &
+                if (fresh .or. .not. c_associated(batch%mesh%vertex_buffer, bound_vertices) &
                     .or. (batch%skinned .and. .not. c_associated(batch%mesh%skin_buffer, bound_skin))) then
                     vertex_bindings(1)%buffer = batch%mesh%vertex_buffer
                     vertex_bindings(3)%buffer = batch%mesh%skin_buffer
@@ -236,7 +235,7 @@ contains
                     bound_vertices = batch%mesh%vertex_buffer
                     bound_skin = batch%mesh%skin_buffer
                 end if
-                if (rebind .or. .not. c_associated(batch%mesh%index_buffer, bound_indices)) then
+                if (fresh .or. .not. c_associated(batch%mesh%index_buffer, bound_indices)) then
                     index_binding%buffer = batch%mesh%index_buffer
                     call sdl_bind_gpu_index_buffer(render_pass, index_binding, SDL_GPU_INDEXELEMENTSIZE_32BIT)
                     bound_indices = batch%mesh%index_buffer

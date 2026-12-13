@@ -56,7 +56,8 @@ unit_tests_of() {
         echo "FEHLER: keine Modultests für $*"
         return 1
     fi
-    if ! PROFILE=debug FPM_COMMAND=test ./build.sh "${names[@]}" > "$log" 2>&1; then
+    # Modultests ohne Tonausgabe: SDL nimmt den Dummy-Treiber.
+    if ! SDL_AUDIODRIVER=dummy PROFILE=debug FPM_COMMAND=test ./build.sh "${names[@]}" > "$log" 2>&1; then
         grep -iE "FEHLER|failed|error|STOP" "$log" | head -20
         echo "FEHLER: Modultests gescheitert (ganzes Protokoll: $log)"
         return 1

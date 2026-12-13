@@ -7,7 +7,7 @@ module spirv_patch
     use, intrinsic :: iso_c_binding, only: c_int32_t
     implicit none
     private
-    public :: set_spec_constants, set_affine_uv
+    public :: set_spec_constants
 
     integer(c_int32_t), parameter :: SPIRV_MAGIC = int(z'07230203', c_int32_t)
     integer, parameter :: OP_DECORATE = 71, OP_SPEC_CONSTANT = 50, OP_FUNCTION = 54, DECORATION_SPEC_ID = 1
@@ -15,68 +15,6 @@ module spirv_patch
     integer, parameter :: HEADER_WORDS = 5
 
 contains
-
-    ! mesh.frag liest Haupt-UV, Lichtkarte, Materialkarten und Programme an diesen Eingängen.
-    ! Nur ihre Interpolation ändert sich. Ausgänge können gleich nummerierte Locations tragen.
-    subroutine set_affine_uv(words, ok)
-        integer(c_int32_t), allocatable, intent(inout) :: words(:)
-        logical, intent(out) :: ok
-        integer, parameter :: locations(5) = [1, 4, 8, 11, 14], op_variable = 59, input_storage = 1
-        integer, parameter :: decoration_location = 30, no_perspective = 13
-        integer, allocatable :: location_at(:)
-        integer(c_int32_t), allocatable :: result(:)
-        integer :: positions(5), at, n, op, id, slot, place, first, offset, total, i
-
-        ok = .false.
-        if (size(words) < HEADER_WORDS) return
-        if (words(1) /= SPIRV_MAGIC) return
-        ! IDs von glslc sind fortlaufend; die Grenze im Modul steht eins über der größten ID.
-        if (words(4) < 1 .or. words(4) > size(words)) return
-        allocate(location_at(1:words(4)-1), source=0)
-        positions = 0
-        at = HEADER_WORDS + 1
-        do while (at <= size(words))
-            n = ishft(words(at), -16)
-            op = iand(words(at), 65535)
-            if (n <= 0 .or. n > size(words)-at+1) return
-            if (op == OP_FUNCTION) exit
-            if (op == OP_DECORATE .and. n == 4) then
-                if (words(at+2) == decoration_location) then
-                    id = words(at+1)
-                    if (id < 1 .or. id > size(location_at)) return
-                    location_at(id) = at
-                end if
-            else if (op == op_variable .and. n >= 4) then
-                if (words(at+3) == input_storage) then
-                    id = words(at+2)
-                    if (id < 1 .or. id > size(location_at)) return
-                    place = location_at(id)
-                    if (place > 0) then
-                        slot = findloc(locations, words(place+3), dim=1)
-                        if (slot > 0) positions(slot) = place
-                    end if
-                end if
-            end if
-            at = at+n
-        end do
-        if (any(positions(:2) == 0)) return
-        total = count(positions>0)
-        allocate(result(size(words)+3*total))
-        first = 1
-        offset = 0
-        do i = 1, total
-            slot = minloc(positions, dim=1, mask=positions>0)
-            place = positions(slot)
-            positions(slot) = 0
-            result(first+offset:place-1+offset) = words(first:place-1)
-            result(place+offset:place+offset+2) = [3*65536+OP_DECORATE, words(place+1), no_perspective]
-            first = place
-            offset = offset+3
-        end do
-        result(first+offset:) = words(first:)
-        call move_alloc(result, words)
-        ok = .true.
-    end subroutine set_affine_uv
 
     ! Setzt in words (SPIR-V als 32-Bit-Wörter, Bytefolge des Rechners) die Vorgabe der Spezialisierungskonstante mit
     ! SpecId k auf values(k), für k = 0 .. size(values) − 1. Jede dieser Nummern muss genau eine 32-Bit-OpSpecConstant
@@ -113,8 +51,8 @@ contains
         allocate (target_of(0:n - 1), place_of(0:n - 1))
         target_of = -1
         place_of = 0
-        ! Erster Durchgang: SpecId-Dekorationen (stehen vor den Konstanten); zweiter: die OpSpecConstant dazu. Beide enden
-        ! an der ersten Funktion, hinter der es keine Konstanten mehr gibt.
+        ! Erster Durchgang: SpecId-Dekorationen (stehen vor den Konstanten); zweiter: die OpSpecConstant dazu. Beide
+        ! enden an der ersten Funktion, hinter der es keine Konstanten mehr gibt.
         at = HEADER_WORDS + 1
         do while (at <= size(words))
             count = int(ishft(words(at), -16))

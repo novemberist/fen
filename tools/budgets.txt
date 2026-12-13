@@ -31,6 +31,8 @@ ratchet off
 # Referenzwege, langsame Geräte vortäuschen) gehören nicht in die Engine; eine neue Variable ist eine Budgetänderung.
 # Form: env <NAME> <Zweck in einem Wort>
 env FEN_UNATTENDED unattended
+env FEN_ROOT installation
+env FEN_WRITE_DIR installation
 
 # Geschlossene Liste der Gebiete: jede Gruppe und jeder Modultest trägt „# Area: <gebiet>“ aus dieser Liste.
 area core

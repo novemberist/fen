@@ -308,6 +308,9 @@ if newer_than build/shaders/.stamp shaders build.sh; then
 fi
 
 command="${FPM_COMMAND:-build}"
+# Die Skript-API aus ihrer Beschreibung erzeugen (src/script/script_api.f90, scripts/engine_c.lua; beide nicht
+# eingecheckt). Steht ein Name zweimal in api/script_api.txt, endet der Bau hier mit der Zeilennummer.
+python3 tools/gen_script_api.py > /dev/null || exit 1
 fpm=(fpm)
 if [ "$command" = build ]; then
     exec "${fpm[@]}" build --flag "$flags" "$@"

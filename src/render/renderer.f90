@@ -413,8 +413,6 @@ module renderer
         logical :: shadows = .false.
         ! Leere Hauptsicht mit Nebenbedarf: Karte frisch erzeugen, Hauptmateriallicht aber wie ohne Nebenblick.
         logical :: shadow_map_only = .false.
-        ! Nur für den Prüflauf (SHADOW_PLAIN): Der Schattendurchgang bindet bei jedem Auftrag alles neu.
-        logical :: shadow_plain = .false.
         type(draw_batch), pointer :: shadow_batches(:) => null()
         ! Hinter den Stufen der Sonne folgen die Ansichten der Strahler mit Schatten (SPOT_SHADOWS; unbenutzte haben
         ! keine Aufträge).

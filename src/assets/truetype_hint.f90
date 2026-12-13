@@ -1,18 +1,6 @@
-! Leichtes Hinting kleiner Schriften: Waagerechte und senkrechte Kanten des Umrisses werden gesucht, Stämme
-! paarweise auf ganze Bildpunkte gelegt (Breite gerundet, mindestens 1), Grundlinie sowie x-Höhe und Versalhöhe
-! gerastet und alle übrigen Punkte zwischen diesen Ankern linear mitgeführt. Gerastert wird danach mit demselben
-! Flächenverfahren wie truetype%render, nur auf dem ausgerichteten Umriss.
-!
-! Stämme sind zwei *benachbarte* Kanten (nach ihrer Lage), die zusammen Tinte einschließen; eine kurze Kante an einem
-! Bogen kann so nicht die Gegenkante eines Stammes kapern. An einer Bezugshöhe rastet die äußere Kante des Stamms ein,
-! die innere folgt mit der gerundeten Breite; beide unabhängig auf die Zone zu legen ließe dünne Striche verschwinden
-! (der Bogen des f bei 10 Bildpunkten). Lücken, die breiter als ein halber Bildpunkt waren, behalten eine Bildspalte
-! (der Zähler im Prozentzeichen).
-!
-! Die Bezugshöhen kommen aus der Schrift selbst (OS/2-Tabelle, sonst aus den Umrissen von x und H).
-!
-! Ohne ausdrückliche Wahl bleibt der einfache Rasterer (truetype%render) in Gebrauch; dieses Modul ändert kein
-! bestehendes Bild. Es rechnet ohne Grafik und darf beim Laden oder auf Abruf laufen, nie je Bild.
+! Bild eines Zeichens mit Stem-Darkening: Der Umriss wird vor dem Rastern nach außen versetzt. Gerastert wird mit
+! demselben Flächenverfahren wie truetype%render. Es rechnet ohne Grafik und darf beim Laden oder auf Abruf laufen,
+! nie je Bild.
 module truetype_hint
     use, intrinsic :: iso_c_binding, only: c_float
     use, intrinsic :: iso_fortran_env, only: int64
@@ -21,150 +9,24 @@ module truetype_hint
     implicit none
     private
 
-    public :: hint_outline, hint_render, styled_render, height_zones
+    public :: styled_render
 
     ! So weit (in Bildpunkten) darf eine Folge von Geraden höchstens von einem Bogen abweichen.
     real(c_float), parameter :: HINT_FLATNESS = 0.05_c_float
     integer, parameter :: HINT_MAX_SEGMENTS = 24
-    ! So viele Kanten einer Achse werden höchstens ausgerichtet; mehr ist bei Schriftzeichen nicht zu erwarten.
-    integer, parameter :: HINT_MAX_EDGES = 256
-    ! Ein Stamm ist höchstens ein Fünftel des Gevierts breit; so weit sucht das Verfahren nach seinem Gegenstück.
-    real(c_float), parameter :: HINT_MAX_STEM = 0.2_c_float
-    ! Kanten gelten als waagerecht oder senkrecht, wenn die Querbewegung höchstens 2 % der Längsbewegung ist, und nur
-    ! ab einer Länge von 0,3 Bildpunkten.
-    real(c_float), parameter :: HINT_STRAIGHT = 0.02_c_float, HINT_MIN_LENGTH = 0.3_c_float
-    ! Kanten derselben Richtung innerhalb eines Viertelbildpunkts werden zusammengefasst.
-    real(c_float), parameter :: HINT_SAME_EDGE = 0.25_c_float
-    ! War die Lücke zwischen zwei Stämmen (eine Gegenkante, dann eine öffnende) mindestens so breit, bleibt eine
-    ! Bildspalte frei; sonst können Stämme und Zähler aufeinanderrutschen und eine Öffnung verschwindet (Prozentzeichen
-    ! bei 10 Bildpunkten).
-    real(c_float), parameter :: HINT_MIN_COUNTER = 0.5_c_float
-    ! Bezugshöhen rasten Kanten in ihrer Nähe mit ein: mindestens einen halben Bildpunkt weit, sonst 2,5 % des
-    ! Gevierts in Bildpunkten.
-    real(c_float), parameter :: HINT_MIN_REACH = 0.5_c_float, HINT_REACH = 0.025_c_float
     ! So viele Zeilenhöhen reicht das Bild eines Zeichens höchstens nach jeder Seite (wie truetype%render).
     real(c_float), parameter :: HINT_MAX_LINES = 8.0_c_float, HINT_MAX_REACH = 2048.0_c_float
 
-    type :: hint_edge
-        real(c_float) :: position = 0.0_c_float, length = 0.0_c_float
-        integer :: side = 0
-    end type hint_edge
-
 contains
 
-    ! Bezugshöhen der Schrift in ihren eigenen Einheiten: Grundlinie, x-Höhe, Versalhöhe. Zuerst aus der Tabelle
-    ! OS/2; fehlt eine Angabe, aus der Oberkante der Zeichen x und H im Umriss. Fehlt auch die, bleibt die Höhe 0 und
-    ! ihre Kante rastet nicht mit ein.
-    subroutine height_zones(font, zones)
-        type(font_file), intent(in) :: font
-        real(c_float), intent(out) :: zones(3)
-
-        zones = [0.0_c_float, 0.0_c_float, 0.0_c_float]
-        if (font%x_height > 0) then
-            zones(2) = real(font%x_height, c_float)
-        else
-            zones(2) = glyph_top(font, 120)
-        end if
-        if (font%cap_height > 0) then
-            zones(3) = real(font%cap_height, c_float)
-        else
-            zones(3) = glyph_top(font, 72)
-        end if
-    end subroutine height_zones
-
-    ! Oberkante des Zeichens code im Umriss, in Einheiten der Schrift; 0, wenn es das Zeichen nicht gibt.
-    function glyph_top(font, code) result(top)
-        type(font_file), intent(in) :: font
-        integer, intent(in) :: code
-        real(c_float) :: top
-
-        real(c_float), allocatable :: points(:, :)
-        logical, allocatable :: on_curve(:)
-        integer, allocatable :: ends(:)
-        integer :: glyph, i
-
-        top = 0.0_c_float
-        glyph = font%glyph_of(code)
-        if (glyph <= 0) return
-        call font%outline(glyph, points, on_curve, ends)
-        if (size(points, 2) == 0) return
-        ! Nur Punkte auf der Kurve: Leitpunkte von Bögen können über der wirklichen Oberkante liegen.
-        do i = 1, size(points, 2)
-            if (.not. on_curve(i)) cycle
-            top = max(top, points(2, i))
-        end do
-    end function glyph_top
-
-    ! Umriss des Zeichens glyph in Bildpunkten (y nach oben, Ursprung auf der Grundlinie), ausgerichtet. scale sind
-    ! Bildpunkte je Einheit der Schrift.
-    subroutine hint_outline(font, glyph, scale, points, on_curve, ends)
-        type(font_file), intent(in) :: font
-        integer, intent(in) :: glyph
-        real(c_float), intent(in) :: scale
-        real(c_float), allocatable, intent(out) :: points(:, :)
-        logical, allocatable, intent(out) :: on_curve(:)
-        integer, allocatable, intent(out) :: ends(:)
-
-        real(c_float) :: zones(3), reach, empty(0)
-        integer :: i
-
-        call font%outline(glyph, points, on_curve, ends)
-        if (size(points, 2) == 0 .or. size(ends) == 0) return
-        if (.not. (scale > 0.0_c_float) .or. .not. (abs(scale) <= huge(scale))) return
-        points = points * scale
-        ! Senkrechte Kanten bestimmen die Stämme; das Geviert begrenzt ihren Abstand.
-        call fit_axis(points, ends, 1, HINT_MAX_STEM * real(font%units_per_em, c_float) * scale, empty, 0.0_c_float)
-        ! Waagerechte Kanten rasten zusätzlich an Grundlinie, x-Höhe und Versalhöhe ein.
-        call height_zones(font, zones)
-        reach = max(HINT_MIN_REACH, HINT_REACH * real(font%units_per_em, c_float) * scale)
-        call fit_axis(points, ends, 2, HINT_MAX_STEM * real(font%units_per_em, c_float) * scale, zones * scale, reach)
-        do i = 1, size(points, 2)
-            if (.not. finite(points(1, i)) .or. .not. finite(points(2, i))) then
-                points = 0.0_c_float
-                return
-            end if
-        end do
-    end subroutine hint_outline
-
-    ! Bild des Zeichens glyph wie truetype%render, aber mit ausgerichtetem Umriss. coverage (Spalte, Zeile, oberste
-    ! Zeile zuerst), left und top in Bildpunkten ab der Schreibstelle wie dort. x_min und x_max nennen auf Wunsch die
-    ! Ränder der Tinte im ausgerichteten Umriss in Bildpunkten; der Pixelsatz der Seite (font_size.f90) rundet damit
-    ! den Abstand zum Nachbarn.
-    subroutine hint_render(font, glyph, scale, coverage, left, top, x_min, x_max)
-        type(font_file), intent(in) :: font
-        integer, intent(in) :: glyph
-        real(c_float), intent(in) :: scale
-        real(c_float), allocatable, intent(out) :: coverage(:, :)
-        integer, intent(out) :: left, top
-        real(c_float), intent(out), optional :: x_min, x_max
-
-        real(c_float), allocatable :: points(:, :)
-        logical, allocatable :: on_curve(:)
-        integer, allocatable :: ends(:)
-
-        left = 0
-        top = 0
-        if (present(x_min)) x_min = 0.0_c_float
-        if (present(x_max)) x_max = 0.0_c_float
-        call hint_outline(font, glyph, scale, points, on_curve, ends)
-        if (size(points, 2) == 0 .or. size(ends) == 0 .or. size(on_curve) == 0) then
-            allocate (coverage(0, 0))
-            return
-        end if
-        if (present(x_min)) x_min = minval(points(1, :), dim=1)
-        if (present(x_max)) x_max = maxval(points(1, :), dim=1)
-        call rasterize_hinted(font, points, on_curve, ends, coverage, left, top)
-    end subroutine hint_render
-
-    ! Bild des Zeichens wie hint_render, aber wahlweise ohne Hinting und mit Stem-Darkening: Der Umriss wird um
-    ! embolden Bildpunkte je Seite nach außen versetzt, bevor gerastert wird. Gehintet wird der ausgerichtete Umriss
-    ! versetzt, damit Stämme und Grundlinie auf dem Raster bleiben. embolden 0 und hinted wahr ergeben dasselbe Bild
-    ! wie hint_render, embolden 0 und hinted falsch dasselbe wie truetype%render.
-    subroutine styled_render(font, glyph, scale, hinted, embolden, coverage, left, top, x_min, x_max)
+    ! Bild des Zeichens glyph wie truetype%render, mit Stem-Darkening: Der Umriss wird um embolden Bildpunkte je Seite
+    ! nach außen versetzt, bevor gerastert wird. coverage (Spalte, Zeile, oberste Zeile zuerst), left und top in
+    ! Bildpunkten ab der Schreibstelle wie dort; x_min und x_max nennen auf Wunsch die Ränder der Tinte. embolden 0
+    ! ergibt dasselbe Bild wie truetype%render.
+    subroutine styled_render(font, glyph, scale, embolden, coverage, left, top, x_min, x_max)
         type(font_file), intent(in) :: font
         integer, intent(in) :: glyph
         real(c_float), intent(in) :: scale, embolden
-        logical, intent(in) :: hinted
         real(c_float), allocatable, intent(out) :: coverage(:, :)
         integer, intent(out) :: left, top
         real(c_float), intent(out), optional :: x_min, x_max
@@ -177,17 +39,13 @@ contains
         top = 0
         if (present(x_min)) x_min = 0.0_c_float
         if (present(x_max)) x_max = 0.0_c_float
-        if (hinted) then
-            call hint_outline(font, glyph, scale, points, on_curve, ends)
-        else
-            call font%outline(glyph, points, on_curve, ends)
-            if (size(points, 2) > 0) then
-                if (.not. (scale > 0.0_c_float) .or. .not. (abs(scale) <= huge(scale))) then
-                    allocate (coverage(0, 0))
-                    return
-                end if
-                points = points * scale
+        call font%outline(glyph, points, on_curve, ends)
+        if (size(points, 2) > 0) then
+            if (.not. (scale > 0.0_c_float) .or. .not. (abs(scale) <= huge(scale))) then
+                allocate (coverage(0, 0))
+                return
             end if
+            points = points * scale
         end if
         if (size(points, 2) == 0 .or. size(ends) == 0 .or. size(on_curve) == 0) then
             allocate (coverage(0, 0))
@@ -373,280 +231,7 @@ contains
         end do
     end subroutine embolden_contour
 
-    pure function finite(value) result(ok)
-        real(c_float), intent(in) :: value
-        logical :: ok
-
-        ok = abs(value) <= huge(value)
-    end function finite
-
-    ! Richtet eine Achse aus (1 = x, 2 = y). Kanten liegen dort, wo zwei aufeinanderfolgende Umrisspunkte dieselbe
-    ! Koordinate haben; die Laufrichtung sagt, auf welcher Seite die Farbe liegt. zones sind Bezugshöhen in
-    ! Bildpunkten, reach ihr Einzugsbereich. Stämme werden zuerst paarweise ausgerichtet, dann rastet der Rest auf
-    ! Bezugshöhen und ganze Bildpunkte ein.
-    subroutine fit_axis(points, ends, axis, max_stem, zones, reach)
-        real(c_float), intent(inout) :: points(:, :)
-        integer, intent(in) :: ends(:), axis
-        real(c_float), intent(in) :: max_stem, zones(:), reach
-
-        integer, parameter :: ANCHOR_ROOM = HINT_MAX_EDGES + 2
-        type(hint_edge) :: edges(HINT_MAX_EDGES)
-        real(c_float) :: from(ANCHOR_ROOM), to(ANCHOR_ROOM), target(HINT_MAX_EDGES)
-        real(c_float) :: a, b, delta, along, width, fitted, start, shift
-        integer :: count, anchors, contour, first, last, i, j, k, other, group_first, group_last, needed
-        integer :: zone_hit(HINT_MAX_EDGES)
-        logical :: paired(HINT_MAX_EDGES)
-
-        other = 3 - axis
-        count = 0
-        first = 1
-        do contour = 1, size(ends)
-            last = ends(contour)
-            if (last > size(points, 2) .or. last < first) exit
-            do i = first, last
-                j = merge(first, i + 1, i == last)
-                delta = points(axis, j) - points(axis, i)
-                along = points(other, j) - points(other, i)
-                if (abs(delta) <= HINT_STRAIGHT * abs(along) .and. abs(along) >= HINT_MIN_LENGTH) then
-                    a = 0.5_c_float * (points(axis, i) + points(axis, j))
-                    call add_edge(edges, count, a, abs(along), merge(1, -1, along > 0.0_c_float))
-                end if
-            end do
-            first = last + 1
-        end do
-        if (axis == 2 .and. count == 0) return
-        anchors = 0
-        ! Für senkrechte Kanten beginnt die Farbe bei aufsteigendem Lauf (Umriss im Uhrzeigersinn, y nach oben),
-        ! für waagerechte bei fallendem.
-        if (axis == 2) edges(:count)%side = -edges(:count)%side
-        call sort_edges(edges, count)
-
-        paired = .false.
-        zone_hit = 0
-        ! Bezugshöhen merken: Überhänge runder Zeichen (o, n) landen auf derselben Pixelzeile wie flache Kanten.
-        if (reach > 0.0_c_float) then
-            do i = 1, count
-                do k = 1, size(zones)
-                    if (abs(edges(i)%position - zones(k)) <= reach) then
-                        target(i) = real(nint(zones(k)), c_float)
-                        zone_hit(i) = k
-                        exit
-                    end if
-                end do
-            end do
-        end if
-        ! Stämme: Nur benachbarte Kanten (nach ihrer Lage) bilden einen Stamm; zwischen zwei Kanten gleicher
-        ! Laufrichtung beginnt die Tinte neu. Eine Suche nach der ersten Gegenkante innerhalb eines Fünftels Geviert
-        ! ließe kurze Kanten an Bögen (Fuß von t und j) den Stamm kapern; dann rundeten beide Stammkanten auf dieselbe
-        ! Bildspalte und der Stamm verschwände. Breite gerundet, mindestens 1.
-        do i = 1, count - 1
-            if (edges(i)%side /= 1) cycle
-            if (edges(i + 1)%side /= -1) cycle
-            width = edges(i + 1)%position - edges(i)%position
-            if (width > max_stem) cycle
-            fitted = max(1.0_c_float, real(nint(width), c_float))
-            ! Bezugshöhe: Die äußere Kante des Stamms rastet ein, die innere folgt mit gerundeter Breite. Außen liegt
-            ! an der Grundlinie (Zone 1) die untere Kante, an x- und Versalhöhe (Zonen 2, 3) die obere. Rastet nur die
-            ! innere Kante ein, bleibt die Breite erhalten; beide auf dieselbe Zeile zu legen ließe den Strich
-            ! verschwinden (so verlor das f bei 10 Bildpunkten seinen Bogen).
-            if (zone_hit(i) == 1) then
-                target(i) = real(nint(zones(1)), c_float)
-                target(i + 1) = target(i) + fitted
-            else if (zone_hit(i + 1) == 2 .or. zone_hit(i + 1) == 3) then
-                target(i + 1) = real(nint(zones(zone_hit(i + 1))), c_float)
-                target(i) = target(i + 1) - fitted
-            else
-                start = real(nint(edges(i)%position + 0.5_c_float * (width - fitted)), c_float)
-                target(i) = start
-                target(i + 1) = start + fitted
-            end if
-            paired(i) = .true.
-            paired(i + 1) = .true.
-        end do
-        ! Kanten ohne Stamm rasten auf ganze Bildpunkte oder auf ihre Bezugshöhe ein.
-        do i = 1, count
-            if (.not. paired(i) .and. zone_hit(i) == 0) target(i) = real(nint(edges(i)%position), c_float)
-        end do
-        ! Mindestabstand der Lücken: Ein Stamm wandert als Ganzes, eine unpaarige Kante einzeln. So bleibt zwischen
-        ! einer schließenden und der nächsten öffnenden Kante, was vorher breiter als ein halber Bildpunkt war, eine
-        ! Bildspalte frei; sonst rutschen Stämme und Zähler aufeinander und eine Öffnung verschwindet.
-        i = 1
-        do while (i <= count)
-            group_first = i
-            group_last = i
-            if (paired(i) .and. i < count) group_last = i + 1
-            if (group_first > 1) then
-                needed = 0
-                if (edges(group_first)%side == 1 .and. edges(group_first - 1)%side == -1) then
-                    if (edges(group_first)%position - edges(group_first - 1)%position >= HINT_MIN_COUNTER) needed = 1
-                end if
-                shift = target(group_first - 1) + real(needed, c_float) - target(group_first)
-                if (shift > 0.0_c_float) target(group_first:group_last) = target(group_first:group_last) + shift
-            end if
-            i = group_last + 1
-        end do
-        ! Jeder äußere Tintenrand bekommt einen Anker (`add_outer_anchor`), damit der Pixelsatz der Seite einen
-        ! ganzen Abstand messen kann: Liegt der Rand auf einer Kante, übernimmt er deren Ziel; sonst rastet er nach
-        ! außen. Ein eigenes Ziel nach innen (nint) verdrängte den Anker der Stammkante (`order_anchors` verwirft bei
-        ! doppelter Lage den zweiten), und die Interpolation drückte den Stamm auf null Breite („0“ läse sich wie „D“,
-        ! „a“ wie „e“); außerdem nähme es zusammen mit den benachbarten Stämmen Tinte weg (Adwaita Sans „;“ und „`“,
-        ! Adwaita Mono „,“, „S“ und „*“). Waagerecht bleibt der Überstand runder Zeichen über Grundlinie und x-Höhe
-        ! erhalten (keine Rastung der äußeren Ränder).
-        if (axis == 1) then
-            call add_outer_anchor(edges, count, target, from, to, anchors, minval(points(axis, :), dim=1), -1)
-            call add_outer_anchor(edges, count, target, from, to, anchors, maxval(points(axis, :), dim=1), 1)
-        end if
-        do i = 1, count
-            call add_anchor(from, to, anchors, edges(i)%position, target(i))
-        end do
-        call order_anchors(from, to, anchors)
-        do i = 1, size(points, 2)
-            b = points(axis, i)
-            points(axis, i) = interpolate(from, to, anchors, b)
-        end do
-    end subroutine fit_axis
-
-    ! Gleiche Kanten (innerhalb eines Viertelbildpunkts, gleiche Seite) werden zusammengefasst.
-    subroutine add_edge(edges, count, position, length, side)
-        type(hint_edge), intent(inout) :: edges(:)
-        integer, intent(inout) :: count
-        real(c_float), intent(in) :: position, length
-        integer, intent(in) :: side
-
-        integer :: i
-
-        do i = 1, count
-            if (edges(i)%side == side .and. abs(edges(i)%position - position) < HINT_SAME_EDGE) then
-                edges(i)%length = edges(i)%length + length
-                return
-            end if
-        end do
-        if (count >= size(edges)) then
-            call limit_miss("Hinting-Kanten je Achse", 1, HINT_MAX_EDGES)
-            return
-        end if
-        count = count + 1
-        edges(count) = hint_edge(position, length, side)
-    end subroutine add_edge
-
-    subroutine sort_edges(edges, count)
-        type(hint_edge), intent(inout) :: edges(:)
-        integer, intent(in) :: count
-
-        type(hint_edge) :: item
-        integer :: i, j
-
-        do i = 2, count
-            item = edges(i)
-            j = i - 1
-            do while (j >= 1)
-                if (edges(j)%position <= item%position) exit
-                edges(j + 1) = edges(j)
-                j = j - 1
-            end do
-            edges(j + 1) = item
-        end do
-    end subroutine sort_edges
-
-    subroutine add_anchor(from, to, anchors, original, fitted)
-        real(c_float), intent(inout) :: from(:), to(:)
-        integer, intent(inout) :: anchors
-        real(c_float), intent(in) :: original, fitted
-
-        if (anchors >= size(from)) return
-        anchors = anchors + 1
-        from(anchors) = original
-        to(anchors) = fitted
-    end subroutine add_anchor
-
-    ! Äußerer Tintenrand als Anker: Liegt auf ihm eine Kante, übernimmt er deren Ziel. Sonst rastet er **nach außen**
-    ! (links ab, rechts auf), damit der Rand ganz wird und der Pixelsatz der Seite (font_size.f90) einen ganzen
-    ! Abstand messen kann. Ein eigenes Ziel nach innen (nint) verdrängte zusammen mit den benachbarten Stämmen Tinte
-    ! (Adwaita Sans „;“ und „`“, Adwaita Mono „,“, „S“ und „*“).
-    subroutine add_outer_anchor(edges, count, target, from, to, anchors, position, toward)
-        type(hint_edge), intent(in) :: edges(:)
-        integer, intent(in) :: count
-        real(c_float), intent(in) :: target(:), position
-        real(c_float), intent(inout) :: from(:), to(:)
-        integer, intent(inout) :: anchors
-        integer, intent(in) :: toward
-
-        integer :: i
-        real(c_float) :: fitted
-
-        do i = 1, count
-            if (abs(edges(i)%position - position) <= HINT_SAME_EDGE) then
-                call add_anchor(from, to, anchors, position, target(i))
-                return
-            end if
-        end do
-        if (toward < 0) then
-            fitted = real(floor(position), c_float)
-        else
-            fitted = real(ceiling(position), c_float)
-        end if
-        call add_anchor(from, to, anchors, position, fitted)
-    end subroutine add_outer_anchor
-
-    ! Anker nach Ausgangslage sortieren; Anker, deren Ziel die Reihenfolge umkehren würde, entfallen.
-    subroutine order_anchors(from, to, anchors)
-        real(c_float), intent(inout) :: from(:), to(:)
-        integer, intent(inout) :: anchors
-
-        real(c_float) :: a, b
-        integer :: i, j, kept
-
-        do i = 2, anchors
-            a = from(i)
-            b = to(i)
-            j = i - 1
-            do while (j >= 1)
-                if (from(j) <= a) exit
-                from(j + 1) = from(j)
-                to(j + 1) = to(j)
-                j = j - 1
-            end do
-            from(j + 1) = a
-            to(j + 1) = b
-        end do
-        kept = 0
-        do i = 1, anchors
-            if (kept > 0) then
-                if (to(i) < to(kept) .or. (from(i) - from(kept) < 1.0e-4_c_float)) cycle
-            end if
-            kept = kept + 1
-            from(kept) = from(i)
-            to(kept) = to(i)
-        end do
-        anchors = kept
-    end subroutine order_anchors
-
-    pure function interpolate(from, to, anchors, value) result(fitted)
-        real(c_float), intent(in) :: from(:), to(:), value
-        integer, intent(in) :: anchors
-        real(c_float) :: fitted
-
-        integer :: i
-
-        fitted = value
-        if (anchors == 0) return
-        if (value <= from(1)) then
-            fitted = value + to(1) - from(1)
-            return
-        end if
-        if (value >= from(anchors)) then
-            fitted = value + to(anchors) - from(anchors)
-            return
-        end if
-        do i = 1, anchors - 1
-            if (value <= from(i + 1)) then
-                fitted = to(i) + (to(i + 1) - to(i)) * (value - from(i)) / (from(i + 1) - from(i))
-                return
-            end if
-        end do
-    end function interpolate
-
-    ! Flächendeckung je Bildpunkt auf dem ausgerichteten Umriss; Punkte in Bildpunkten, y nach oben, Ursprung auf der
+    ! Flächendeckung je Bildpunkt auf dem Umriss; Punkte in Bildpunkten, y nach oben, Ursprung auf der
     ! Grundlinie. Wie truetype%render, nur mit den Grenzen der Schrift gegen kaputte Dateien.
     subroutine rasterize_hinted(font, points, on_curve, ends, coverage, left, top)
         type(font_file), intent(in) :: font

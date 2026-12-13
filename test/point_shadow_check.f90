@@ -1,11 +1,12 @@
 ! Area: light
 ! Modultest des Rechenkerns der Punktlichtschatten (src/scene/point_shadow.f90): Lage im Feld und Tiefe je Würfelfläche
 ! gegen die Matrix, Rand von drei Texeln, Felder ohne Überlappung, Auswahl mit Rang, Gleichstand, Hysterese und Rampe,
-! Fehlzähler, Kodierung, Rang an Rand- und Ausnahmewerten. Der Kern läuft in einem Thread; sein Ergebnis hängt also
-! nicht von der Zahl der Threads ab.
+! Fehlzähler, Kodierung, Rang an Rand- und Ausnahmewerten, eine zu kleine Sichtliste. Der Kern läuft in einem Thread;
+! sein Ergebnis hängt also nicht von der Zahl der Threads ab.
 program point_shadow_check
-    use, intrinsic :: iso_c_binding, only: c_float
+    use, intrinsic :: iso_c_binding, only: c_float, c_int32_t
     use, intrinsic :: ieee_arithmetic, only: ieee_value, ieee_quiet_nan
+    use :: entities, only: entity_store
     use :: point_shadow
     implicit none
 
@@ -18,6 +19,7 @@ program point_shadow_check
     call check_hysteresis()
     call check_rank()
     call check_code()
+    call check_list_overflow()
 
     if (failures == 0) then
         print '(a)', "point_shadow_check: alle Prüfungen bestanden"
@@ -209,4 +211,32 @@ contains
         call require(point_code(9, 512, 1) == 0, "Platz außerhalb: 0")
     end subroutine check_code
 
+    ! Eine Liste der Sichtbaren, die nicht in order passt (viele Entities, 48 Würfelflächen neben der Sonne und den
+    ! Strahlern), bleibt leer und meldet das Fehlende, statt hinter order zu schreiben.
+    subroutine check_list_overflow()
+        type(entity_store) :: world
+        integer(c_int32_t) :: small(3), enough(8)
+        real(c_float) :: planes(4, 6), bounds(1), centers(3, 1), placed(4, 4, 8)
+        integer :: first(1), count(1), total, missing, k, id
+
+        call world%init(8)
+        do k = 1, 5
+            id = world%spawn(1)
+            call world%set_transform(id, [real(k, c_float), 0.0_c_float, -5.0_c_float], [0.0_c_float, 0.0_c_float, 0.0_c_float], &
+                                     [1.0_c_float, 1.0_c_float, 1.0_c_float])
+        end do
+        planes = 0.0_c_float
+        planes(4, :) = 1.0_c_float
+        bounds = 1.0_c_float
+        centers = 0.0_c_float
+        call world%compute_matrices(placed, 1.0_c_float)
+        call world%find_visible(planes, bounds, centers, placed, enough, first, count, total, [0.0_c_float, 0.0_c_float, 0.0_c_float], &
+                                [0], [0.0_c_float], [0.0_c_float], for_shadow=.true., missing=missing)
+        call require(total == 5 .and. missing == 0, "Liste, die passt: alle fünf, nichts fehlt")
+        small = -7
+        call world%find_visible(planes, bounds, centers, placed, small, first, count, total, [0.0_c_float, 0.0_c_float, 0.0_c_float], &
+                                [0], [0.0_c_float], [0.0_c_float], for_shadow=.true., missing=missing)
+        call require(total == 0 .and. count(1) == 0 .and. missing == 2, "zu kleine Liste: leer, zwei fehlen")
+        call require(all(small == -7), "zu kleine Liste: order bleibt unberührt")
+    end subroutine check_list_overflow
 end program point_shadow_check

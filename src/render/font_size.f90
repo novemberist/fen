@@ -203,7 +203,7 @@ contains
         end if
         if (self%darken) then
             ! Stem-Darkening: Umriss aus der Datei um embolden je Seite nach außen versetzt und danach gerastert.
-            call styled_render(self%source, glyph, scale, .false., self%embolden, picture, left, top)
+            call styled_render(self%source, glyph, scale, self%embolden, picture, left, top)
             ! Dieselbe Fassung ohne Versatz für den Zeichenweg: Er mischt beide Deckungen je nach Helligkeit der
             ! Textfarbe (type_faces%darken_strength), damit helle Tinte weniger Zusatz bekommt als dunkle. Die Lage
             ! im Kästchen der gedunkelten Fassung gleicht der Versatz beim Eintragen aus.

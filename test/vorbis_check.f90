@@ -12,7 +12,7 @@ program vorbis_check
     use :: files, only: read_binary_file
     use :: audio_output, only: audio_start, audio_stop, audio_load, audio_sound_seconds
     use :: vorbis
-    use :: sdl3_hints, only: SDL_HINT_AUDIO_DRIVER, sdl_set_hint
+    use :: sdl3_hints, only: SDL_HINT_AUDIO_DRIVER, SDL_HINT_OVERRIDE, sdl_set_hint_with_priority
     implicit none
 
     character(len=*), parameter :: SOUND = "test/reference/test_vorbis.ogg", EXPECTED = "test/reference/test_vorbis.f32"
@@ -140,7 +140,8 @@ contains
         close (unit)
         if (status == 0) then
             ! Ohne Tonausgabe: der Dummy-Treiber von SDL.
-            if (.not. sdl_set_hint(SDL_HINT_AUDIO_DRIVER, "dummy")) call check("Dummy-Treiber wählbar", .false.)
+            if (.not. sdl_set_hint_with_priority(SDL_HINT_AUDIO_DRIVER, "dummy", int(SDL_HINT_OVERRIDE))) &
+                call check("Dummy-Treiber wählbar", .false.)
             call audio_start()
             sound_id = audio_load(PATH)
             call check("unplausible Granule bestimmt weder Reservierung noch Klangdauer", &

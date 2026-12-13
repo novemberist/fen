@@ -11,7 +11,7 @@ program audio_output_check
     use :: audio_output, only: audio_make, audio_record, audio_start, audio_stop, audio_streaming, audio_update, &
                                sounds, voices
     use :: files, only: read_binary_file
-    use :: sdl3_hints, only: SDL_HINT_AUDIO_DRIVER, sdl_set_hint
+    use :: sdl3_hints, only: SDL_HINT_AUDIO_DRIVER, SDL_HINT_OVERRIDE, sdl_set_hint_with_priority
     use :: synth_sounds, only: SYNTH_DEFAULTS
     implicit none
 
@@ -28,7 +28,8 @@ program audio_output_check
     real :: level
 
     failures = 0
-    if (.not. sdl_set_hint(SDL_HINT_AUDIO_DRIVER, "dummy")) call check("Dummy-Treiber wählbar", .false.)
+    if (.not. sdl_set_hint_with_priority(SDL_HINT_AUDIO_DRIVER, "dummy", int(SDL_HINT_OVERRIDE))) &
+        call check("Dummy-Treiber wählbar", .false.)
     call audio_start()
     call check("der Strom zum Gerät ist offen", audio_streaming())
     call audio_record(PATH)
