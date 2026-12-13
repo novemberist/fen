@@ -28,7 +28,7 @@ automatisch mit (je Fähigkeit höchstens ein Modultest und ein Drehbuch).
 
 - `./build.sh` baut (Vorgabe Profil debug; `PROFILE=release|dist|sanitize|temps`). Ein zweiter Aufruf wartet an
   `build/.lock`.
-- `./run.sh [Name] [-- Argumente]` baut und startet; ohne Name das Hauptprogramm `fen`.
+- `./run.sh [Name] [-- Argumente]` baut und startet; ohne Name das Hauptprogramm `fen`. Beispiele: `./run.sh examples/<name> [Argumente]`.
 - `tools/check.sh` ist der Prüflauf vor jedem Commit: Bau debug und release, alle Gruppen, Budgets und Wächter.
   `tools/check.sh docs`, wenn nur Dokumentation geändert ist; `quick` oder einzelne Gruppen zwischendurch (belegen
   nichts). Committen nur nach Erfolg: `if tools/check.sh; then git add -A && git commit …; fi`. Der Hook

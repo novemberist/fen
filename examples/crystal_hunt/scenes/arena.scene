@@ -1,0 +1,50 @@
+# Arena von Crystal Hunt, die Startszene (start-scene in project.game): was zu Beginn steht und wo. Was im Spiel
+# entsteht und vergeht (Kristalle je Welle, Geister), stellt das Skript aus den Vorlagen unter prefabs/ auf. Das Skript
+# nennt die Entitäten bei ihren Kennungen (by-id), die Namen in Anführungszeichen sind für Menschen.
+scene 1
+
+# Einstellungen der ganzen Szene: der Nachthimmel hinter der Arena als Hintergrundfarbe der Umgebung
+# (scenes/arena.environment).
+entity environment "Umgebung"
+  environment path=scenes/arena.environment
+
+# Die Kamera schräg über der Arena, zur Mitte geneigt (Blick von 0,7,8.5 auf 0,-0.8,0). Beim Aufstellen wird sie zur
+# Kamera der Engine; die Taste C schaltet im Skript auf Verfolgen und wieder hierher zurück.
+entity camera "Kamera"
+  transform position=0,7,8.5 rotation=-42.54095,0,0
+  camera
+
+# Boden unter der Arena; die Ebene der Figuren liegt 0,75 tiefer als der Ursprung. Die Spielkomponente Arena trägt die
+# Regeln der Arena (Halbe Kantenlänge, Kristalle je Welle, Höchstzahl der Geister, Höhe der Kristalle über dem Boden);
+# was sie nicht nennt, hat die Vorgabe. Kristalle und Geister entstehen aus prefabs/crystal.scene und prefabs/ghost.scene.
+entity ground "Boden"
+  transform position=0,-0.75,0
+  model path=assets/models/ground.glb
+  Arena
+
+# Die Spielfigur. Ihre Lage ist die Startmarke weiter unten; nach jedem verlorenen Leben kehrt sie dorthin zurück. Tempo
+# und Drehtempo stehen an der Spielkomponente Player.
+# touch radius gilt in Metern der Welt und wächst nicht mit scale.
+entity player "Spieler"
+  transform position=0,-0.35,0 scale=0.6
+  model path=assets/models/suzanne.glb
+  touch radius=0.39
+  # Spielkomponente mit Schema (Makro component im Skript): ohne Felder gelten die Vorgaben (3 Leben, 0 Punkte,
+  # Welle 1); ein Tippfehler wie live=3 wird mit dieser Zeile gemeldet.
+  Player
+
+# Marken ohne Modell: Startpunkt der Figur und die vier Ecken, aus denen Geister kommen (in dieser Folge).
+entity start "Start"
+  transform position=0,-0.35,0
+
+entity ghost-corner-1 "Geisterecke 1"
+  transform position=-3.6,-0.3,-3.6
+
+entity ghost-corner-2 "Geisterecke 2"
+  transform position=3.6,-0.3,-3.6
+
+entity ghost-corner-3 "Geisterecke 3"
+  transform position=3.6,-0.3,3.6
+
+entity ghost-corner-4 "Geisterecke 4"
+  transform position=-3.6,-0.3,3.6

@@ -1,0 +1,43 @@
+# Handgeschriebenes Modell: Ziel in Courier City, ein Oktaeder mit dem Ursprung an der unteren Spitze.
+# Jede Fläche hat eigene Texturkoordinaten; so teilt sie keine Ecken mit den Nachbarn, und die berechneten
+# Normalen ergeben harte Kanten. Das Material hat nur eine Grundfarbe.
+mtllib beacon.mtl
+usemtl Beacon
+v 0.35 0.35 0
+v 0 0.35 0.35
+v -0.35 0.35 0
+v 0 0.35 -0.35
+v 0 0.9 0
+v 0 0 0
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0.5
+f 1/1 5/2 2/3
+f 2/4 5/5 3/6
+f 3/7 5/8 4/9
+f 4/10 5/11 1/12
+f 1/13 2/14 6/15
+f 2/16 3/17 6/18
+f 3/19 4/20 6/21
+f 4/22 1/23 6/24

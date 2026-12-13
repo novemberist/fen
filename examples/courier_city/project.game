@@ -1,0 +1,5 @@
+# Courier City: Beispielspiel der Engine für große Welten, Spielfigur, Anzeigen, Menüs und Klang zusammen.
+title = Courier City
+script = scripts/courier_city.fnl
+width = 1280
+height = 720

@@ -1,0 +1,10 @@
+# Vorlage eines Geists von Crystal Hunt (ein durchscheinender Würfel): Das Skript stellt sie auf und setzt die Ecke, aus
+# der er kommt; das Brummen ist die Komponente audio. touch radius gilt in Metern der Welt und wächst nicht mit scale.
+scene 1
+
+entity ghost "Geist"
+  transform scale=0.8
+  model path=assets/models/glass_box.glb
+  touch radius=0.44
+  audio path=assets/sounds/hum.wav volume=0.7 loop=true near=3 far=22
+  Ghost

@@ -1,0 +1,8 @@
+ui 1
+# Anzeigen von Courier City: Pakete oben links, Zeit oben in der Mitte, Hinweis unten, Ergebnis darunter.
+# Die Wurzel füllt die Fläche; die Anker halten jede Anzeige an ihrem Rand, wenn das Fenster breiter oder schmaler wird.
+anchor #hud layer=2
+  text #score anchor=top-left offset-x=24 offset-y=20 size=26
+  bar #time anchor=top offset-y=24 width=360 height=18 value=1 color=0.9,0.7,0.15,0.95
+  text #hint anchor=bottom offset-y=-28 size=26
+  text #result anchor=top offset-y=150 size=34 hidden=true

@@ -1,0 +1,5 @@
+# Crystal Hunt: das Beispielspiel der Engine.
+title = Crystal Hunt
+script = scripts/crystal_hunt.fnl
+# Die Szene, mit der das Spiel beginnt: Das Skript stellt sie mit start-scene auf, der Editor öffnet sie mit dem Projekt.
+start-scene = scenes/arena.scene

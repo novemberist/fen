@@ -1,0 +1,11 @@
+environment 1
+# Umgebung der Stadt am Tag (scripts/courier_city.fnl stellt sie beim Start ein): Himmel mit den Vorgabefarben, kein
+# Umgebungslicht, weiter Dunst, Schatten bis 140 m und Belichtung wie beim Auge. Die Sonne (Richtung und Farbe) kommt
+# aus dem Knoten Sonne der Stadtdatei.
+ambient color=0,0,0
+sun shadows=true shadow-reach=140 shadow-strength=1
+sky on=true
+fog distance=700
+bloom strength=0.6 threshold=4
+# Adaption mit Faktor 0,3 bis 8 (-1,74 bis +3 EV) und 0,67 s Zeitkonstante, Messung nach der Vorgabe (Fenster 0,3/0,9).
+exposure auto=true adapt=true brighten=0.67 darken=0.67 min-ev=-1.74 max-ev=3

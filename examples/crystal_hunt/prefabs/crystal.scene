@@ -1,0 +1,10 @@
+# Vorlage eines Kristalls von Crystal Hunt: Das Skript stellt sie je Welle mehrfach auf und setzt nur den Ort.
+# Größe, Berührungskreis, Modell und Wert stehen hier, damit der Editor sie zeigt und ändert. touch radius gilt in
+# Metern der Welt und wächst nicht mit scale.
+scene 1
+
+entity crystal "Kristall"
+  transform scale=0.55
+  model path=assets/models/crystal.glb
+  touch radius=0.3575
+  Crystal

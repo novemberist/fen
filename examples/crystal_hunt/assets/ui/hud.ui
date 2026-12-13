@@ -1,0 +1,7 @@
+ui 1
+# Anzeigen von Crystal Hunt: Stand der Runde oben links, „Spiel vorbei“ in der Mitte, solange kein Leben mehr übrig
+# ist. Die Texte setzt das Skript (ui_game: set-text, show); die Wurzel füllt die Fläche, die Anker halten jede Anzeige
+# an ihrem Platz, wenn das Fenster breiter oder schmaler wird.
+anchor #hud layer=2
+  text #status anchor=top-left offset-x=30 offset-y=20 size=36 color=1,0.85,0.3,1
+  text #message anchor=center size=64 color=1,0.35,0.3,1 text="Spiel vorbei\nR startet neu" hidden=true
