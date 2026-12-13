@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Verlangt für jedes angehobene Budget die Zeile „Budget: <name> <alt> -> <neu>, fen-intern <Eintrag>“ und hält die
+# Nachricht frei von Namen privater Projekte und Gesprächsbezügen (tools/check_names.py).
+set -euo pipefail
+message="$1"
+python3 tools/check_names.py --message "$message" || exit 1
+missing=0
+while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    name="${line%% *}"
+    if ! grep -qE "^Budget: $name .*fen-intern [^ ]+" "$message"; then
+        echo "commit-msg: Budget $name angehoben ($line); es fehlt die Zeile „Budget: $name <alt> -> <neu>, fen-intern <Eintrag>“." >&2
+        missing=1
+    fi
+done < <(python3 tools/check_budgets.py --raised)
+exit "$missing"

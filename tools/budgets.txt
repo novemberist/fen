@@ -1,0 +1,76 @@
+# Budgets von Fen: jede Grenze, die der Prüflauf durchsetzt (tools/check_budgets.py, in jeder Stufe).
+# Senken darf jeder Block. Anheben verlangt im Commit die Zeile
+#   Budget: <name> <alt> -> <neu>, fen-intern <Eintrag>
+# und der Eintrag in fen-intern zitiert die Freigabe des Nutzers wörtlich (Hook tools/hooks/commit-msg).
+
+limit test_ratio 0.8          # Prüfung zu Engine (Bytes), gilt ab 200 KB Engine
+limit groups_full 150         # Gruppen im vollen Lauf
+limit group_seconds 60        # Wanduhr je Gruppe
+limit scripts_per_group 3     # Drehbücher je Gruppe
+limit unit_tests 150          # Modultests, einzeln gezählt
+limit full_seconds 3000       # Summe der Gruppenzeiten im vollen Lauf (unter Messsperre)
+limit groups_daily 40         # Gruppen nur im Tageslauf
+limit daily_seconds 1500      # Summe der Gruppenzeiten nur im Tageslauf
+limit variant_groups 1        # Gruppen mit anderer Fenstergröße oder Skalierung (# Variants:)
+limit reference_kb 15360      # Referenzbilder test/reference
+limit assets_kb 122880        # Engine-Assets assets/
+limit topic_files 40          # Themendateien docs/intern
+limit topic_kb 400            # Themendateien zusammen
+limit claude_top_bytes 12288  # CLAUDE.md oben
+limit claude_dir_bytes 6144   # CLAUDE.md je Verzeichnis
+limit python_tools 20         # Python-Werkzeuge unter tools/
+limit examples_kb 61440       # Assets und Dateien der Beispiele examples/
+limit tool_kb 400             # Werkzeuge (Klasse tool) zusammen; Werkzeuge, die eine Gruppe aufruft, zählen als Prüfung
+
+# Sperrklinke: Mit „on“ senkt der Wächter jedes Budget selbst auf Ist + 10 %, sobald der Ist-Wert mehr als 20 %
+# darunter liegt. Während des Umzugs (Schichten F1 bis F8) aus, sonst fielen die Grenzen auf den Stand der ersten
+# Schicht; eingeschaltet wird sie mit dem Abschluss von F8.
+ratchet off
+
+# Geschlossene Liste der Umgebungsvariablen, die Engine-Code liest (FEN_*). Prüfschalter (Fehler einspielen,
+# Referenzwege, langsame Geräte vortäuschen) gehören nicht in die Engine; eine neue Variable ist eine Budgetänderung.
+# Form: env <NAME> <Zweck in einem Wort>
+
+# Geschlossene Liste der Gebiete: jede Gruppe und jeder Modultest trägt „# Area: <gebiet>“ aus dieser Liste.
+area core
+area assets
+area materials
+area render
+area light
+area sky
+area world
+area animation
+area physics
+area navigation
+area audio
+area script
+area gui
+area editor
+area convert
+area tools
+
+# Zuordnung jeder eingecheckten Datei; erste passende Zeile gewinnt, eine Datei ohne Zeile ist ein Fehler. Jede
+# Änderung an Zuordnung, Gebieten oder Umgebungsvariablen gilt als Budgetänderung (Hook commit-msg).
+class test test/*
+class test scripts/play_*
+class test scripts/bench_*
+class test tools/bench_*
+class test tools/check/*
+class test scripts/test_*
+class test examples/*/scripts/test_*
+class test examples/*/scripts/*_check*
+class tool tools/*
+class tool build.sh
+class tool run.sh
+class doc *.md
+class doc docs/*
+class doc LICENSE
+class asset assets/*
+class example examples/*
+class engine src/*
+class engine app/*
+class engine shaders/*
+class engine scripts/*
+class engine api/*
+class meta .gitignore
+class meta fpm.toml

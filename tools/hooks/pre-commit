@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Verlangt einen bestandenen Prüflauf (tools/check.sh, Stufe full, daily oder docs) über genau den Stand, der
+# committet wird. Eingerichtet mit: git config core.hooksPath tools/hooks
+set -euo pipefail
+receipt=build/check/receipt
+if [ ! -f "$receipt" ]; then
+    echo "pre-commit: kein Beleg. Erst tools/check.sh (oder tools/check.sh docs) fahren." >&2
+    exit 1
+fi
+if [ "$(cut -f1 "$receipt")" != "$(git write-tree)" ]; then
+    echo "pre-commit: Der Beleg gilt für einen anderen Stand (seit dem Prüflauf geändert, oder nicht alles gestaged)." >&2
+    exit 1
+fi

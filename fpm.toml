@@ -1,0 +1,17 @@
+name = "fen"
+version = "0.1.0"
+
+[build]
+auto-executables = false
+# Jedes Programm unter test/ ist ein Modultest, ohne eigenen Eintrag.
+auto-tests = true
+
+[fortran]
+implicit-typing = false
+implicit-external = false
+source-form = "free"
+
+[[executable]]
+name = "fen"
+source-dir = "app"
+main = "main.f90"
