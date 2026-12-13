@@ -50,8 +50,7 @@ module window_frame
     ! Höchstens so viele Ziehflächen je Fenster (Titelleiste, freie Stellen zwischen Menütiteln, ein Griff in der
     ! Statuszeile …).
     integer, parameter, public :: MAX_DRAG_AREAS = 16
-    ! Platz 0 ist das Hauptfenster, 1 bis FRAME_MAX_SLOT sind die Nebenfenster in der Reihenfolge von
-    ! os_windows.f90 (dort OS_WINDOW_SLOTS = 8; beide Zahlen gehören zusammen).
+    ! Platz 0 ist das Fenster des Programms; 1 bis FRAME_MAX_SLOT sind Plätze für weitere Fenster.
     integer, parameter, public :: FRAME_MAX_SLOT = 8
     ! Doppelklick: zweiter Druck höchstens so viele Millisekunden und so viele Punkte des Fensters nach dem ersten
     ! (GNOME nimmt 400 ms; SDL kennt keine Abfrage der Einstellung des Systems).
@@ -501,7 +500,7 @@ contains
         end select
     end function frame_check_note
 
-    ! Diagnose ein oder aus (FEN_FRAME_TRACE in platform%open).
+    ! Diagnose ein oder aus (aus, solange niemand sie einschaltet; der Modultest tut es).
     subroutine frame_set_trace(on)
         logical, intent(in) :: on
 

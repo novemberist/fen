@@ -30,6 +30,7 @@ ratchet off
 # Geschlossene Liste der Umgebungsvariablen, die Engine-Code liest (FEN_*). Prüfschalter (Fehler einspielen,
 # Referenzwege, langsame Geräte vortäuschen) gehören nicht in die Engine; eine neue Variable ist eine Budgetänderung.
 # Form: env <NAME> <Zweck in einem Wort>
+env FEN_UNATTENDED unattended
 
 # Geschlossene Liste der Gebiete: jede Gruppe und jeder Modultest trägt „# Area: <gebiet>“ aus dieser Liste.
 area core
