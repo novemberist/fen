@@ -57,6 +57,7 @@ class test scripts/bench_*
 class test tools/bench_*
 class test tools/check/*
 class test scripts/test_*
+class test scripts/*/test*
 class test examples/*/scripts/test_*
 class test examples/*/scripts/*_check*
 class tool tools/*

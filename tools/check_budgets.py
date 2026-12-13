@@ -19,8 +19,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUDGETS = os.path.join(ROOT, "tools", "budgets.txt")
 ENGINE_MIN_BYTES = 200 * 1024
 SCREENPLAY_RE = re.compile(r"scripts/test_\w+\.fnl")
-TEST_OPTION_RE = re.compile(r'case\s*\(\s*"--[\w-]*test[\w-]*"', re.I)
-ENV_RE = re.compile(r'"((?:FEN|ENGINE)_[A-Z0-9_]+)"')
+TEST_OPTION_RE = re.compile(r"""case\s*\(\s*["']--[\w-]*test[\w-]*["']""", re.I)
+ENV_RE = re.compile(r"""["']((?:FEN|ENGINE)_[A-Z0-9_]+)["']""")
+REQUIRED = ("test_ratio", "groups_full", "group_seconds", "scripts_per_group", "unit_tests", "full_seconds",
+            "groups_daily", "daily_seconds", "variant_groups", "reference_kb", "assets_kb", "topic_files", "topic_kb",
+            "claude_top_bytes", "claude_dir_bytes", "python_tools", "examples_kb", "tool_kb")
+VARIABLE_SCREENPLAY_RE = re.compile(r"scripts/[\w/]*test[^\s\"']*\$")
 TOOL_CALL_RE = re.compile(r"tools/[\w./-]+")
 
 
@@ -90,6 +94,11 @@ def header(path, key):
     return values
 
 
+def stage_of(path):
+    """Die eine Stelle, die die Stufe einer Gruppe liest: daily oder full (Kopfzeile „# Stufen:“ vor dem Code)."""
+    return "daily" if "täglich" in " ".join(header(path, "Stufen")).lower() else "full"
+
+
 def measure(paths, classes, areas):
     errors, values = [], {}
     by_class = {}
@@ -111,7 +120,7 @@ def measure(paths, classes, areas):
     values["tool_kb"] = sum(size(p) for p in by_class.get("tool", [])) / 1024
     values["examples_kb"] = sum(size(p) for p in by_class.get("example", [])) / 1024
     engine_bytes = sum(size(p) for p in by_class.get("engine", []))
-    test_bytes = sum(size(p) for p in by_class.get("test", []))
+    test_bytes = sum(size(p) for p in by_class.get("test", []) if not p.startswith("test/reference/"))
     for path in by_class.get("engine", []):
         if not path.endswith((".f90", ".fnl", ".lua")):
             continue
@@ -125,8 +134,7 @@ def measure(paths, classes, areas):
     groups = [p for p in paths if fnmatch.fnmatchcase(p, "tools/check/*.sh") and p != "tools/check/lib.sh"]
     full, daily, variants = 0, 0, 0
     for group in groups:
-        stages = " ".join(header(group, "Stufen")).lower()
-        if "täglich" in stages:
+        if stage_of(group) == "daily":
             daily += 1
         else:
             full += 1
@@ -136,7 +144,10 @@ def measure(paths, classes, areas):
         if len(area) != 1 or area[0] not in areas:
             errors.append("%s: braucht genau eine Kopfzeile „# Area:“ aus der Liste in tools/budgets.txt" % group)
         with open(os.path.join(ROOT, group), encoding="utf-8", errors="replace") as handle:
-            screenplays = set(SCREENPLAY_RE.findall(handle.read()))
+            text = handle.read()
+        screenplays = set(SCREENPLAY_RE.findall(text))
+        if VARIABLE_SCREENPLAY_RE.search(text):
+            errors.append("%s: Drehbuch über eine Variable genannt; Drehbücher stehen wörtlich in der Gruppe" % group)
         if len(screenplays) > LIMITS["scripts_per_group"]:
             errors.append("%s: %d Drehbücher, erlaubt %d" % (group, len(screenplays), LIMITS["scripts_per_group"]))
     unit_tests = [p for p in paths if fnmatch.fnmatchcase(p, "test/*.f90")]
@@ -195,6 +206,7 @@ def raised():
     found = ["%s %g -> %g" % (name, old[name], new[name]) for name in sorted(new)
              if name in old and new[name] > old[name]]
     found += ["%s neu (%g)" % (name, new[name]) for name in sorted(new) if name not in old]
+    found += ["%s entfernt (war %g)" % (name, old[name]) for name in sorted(old) if name not in new]
     if structure(head.stdout) != structure(current):
         found.append("structure geändert (Zuordnung, Gebiete, Umgebungsvariablen oder Sperrklinke)")
     return found
@@ -207,7 +219,7 @@ def lower(values):
     changes = []
     for index, line in enumerate(lines):
         parts = line.split("#", 1)[0].split()
-        if len(parts) == 3 and parts[0] == "limit" and parts[1] in values:
+        if len(parts) == 3 and parts[0] == "limit" and parts[1] in values and not parts[1].endswith("_seconds"):
             limit, actual = float(parts[2]), values[parts[1]]
             if actual > 0 and actual < 0.8 * limit:
                 new = actual * 1.1
@@ -233,6 +245,8 @@ def self_test():
     assert structure("limit a 1\narea x\n") == structure("limit a 2\narea x  # c\n")
     assert structure("area x\n") != structure("area y\n")
     assert ENV_RE.findall('call get_environment_variable("FEN_LISTEN", v)') == ["FEN_LISTEN"]
+    assert ENV_RE.findall("call get_environment_variable('FEN_FAKE', v)") == ["FEN_FAKE"]
+    assert VARIABLE_SCREENPLAY_RE.search('run scripts/test_$s.fnl') and not VARIABLE_SCREENPLAY_RE.search('scripts/test_a.fnl')
     assert TEST_OPTION_RE.search('case ("--reload-test")') and not TEST_OPTION_RE.search('case ("--listen")')
     print("check_budgets: Selbsttest bestanden")
 
@@ -243,9 +257,13 @@ def main():
     parser.add_argument("--times")
     parser.add_argument("--raised", action="store_true")
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--stage-of")
     args = parser.parse_args()
     if args.self_test:
         self_test()
+        return 0
+    if args.stage_of:
+        print(stage_of(os.path.relpath(os.path.abspath(args.stage_of), ROOT)))
         return 0
     if args.raised:
         for line in raised():
@@ -253,6 +271,11 @@ def main():
         return 0
     with open(BUDGETS, encoding="utf-8") as handle:
         LIMITS, areas, classes, ratchet = parse(handle.read())
+    missing = [name for name in REQUIRED if name not in LIMITS]
+    if missing:
+        for name in missing:
+            print("FEHLER: Budget %s fehlt in tools/budgets.txt (jedes Budget ist Pflicht)" % name)
+        return 1
     values, errors = measure(files(), classes, areas)
     if args.times:
         timed, worst = times(args.times)

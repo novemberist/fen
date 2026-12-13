@@ -5,7 +5,8 @@
   kommt aus FEN_INTERN (Vorgabe ~/Projects/fen-intern). Fehlt die Liste, wird dieser Teil mit einer Zeile übersprungen.
 - Gesprächsbezüge: „Nutzer am/vom <Datum>“, „Entscheidung des Nutzers“, „Wunsch W<n>“ in Code, Doku und Werkzeugen.
 
-  tools/check_names.py [--message DATEI] [--self-test]   mit --message nur die Commit-Nachricht in DATEI prüfen
+  tools/check_names.py [--require-list] [--message DATEI] [--self-test]
+    --message prüft nur die Commit-Nachricht; --require-list scheitert, wenn die Namensliste fehlt (Hooks)
 """
 import os
 import re
@@ -13,7 +14,8 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CONVERSATION = re.compile(r"Nutzer(?:s)? (?:am|vom) \d|Entscheidung des Nutzers|Wunsch W\d+|\bW\d{1,3}\b von ")
+CONVERSATION = re.compile(r"Nutzer\w*[ ,(]*(?:am |vom )?\d{4}-\d\d-\d\d|Nutzer\w* (?:am|vom) \d|Entscheidung des Nutzers"
+                          r"|Beschluss (?:vom|am) \d|Wunsch W\d+|\bW\d{1,3}\b von ")
 SELF = "tools/check_names.py"
 
 
@@ -41,12 +43,18 @@ def main():
         assert findings("Entscheidung des Nutzers vom 2026-01-01", []) == ["Entscheidung des Nutzers"]
         assert findings("Wunsch W17 umgesetzt", []) == ["Wunsch W17"]
         assert findings("Nutzer drücken Tasten", []) == []
+        assert findings("(Nutzer, 2026-11-05)", []) and findings("Nutzer 2026-11-29:", [])
+        assert findings("Beschluss vom 2026-10-29", []) and findings("des Nutzers 2026-10-01", [])
         print("check_names: Selbsttest bestanden")
         return 0
     names = forbidden()
+    if names is None and "--require-list" in args:
+        print("FEHLER: Namensliste fehlt (FEN_INTERN/migration/forbidden_names.txt); Hooks prüfen nur mit Liste")
+        return 1
     if names is None:
         print("check_names: Namensliste aus fen-intern fehlt, nur Gesprächsbezüge geprüft")
     errors = []
+    args = [a for a in args if a != "--require-list"]
     if args[:1] == ["--message"]:
         with open(args[1], encoding="utf-8") as handle:
             errors = ["Commit-Nachricht: " + f for f in findings(handle.read(), names)]

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Zeigt vor jedem Push jede Änderung an tools/budgets.txt seit dem Stand auf dem Server, damit kein Budget still
+# steigt; hält den Push nicht auf (die Freigabe prüft commit-msg).
+set -euo pipefail
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+    [ "$local_sha" != 0000000000000000000000000000000000000000 ] || continue
+    if [ "$remote_sha" = 0000000000000000000000000000000000000000 ]; then
+        range="$local_sha"
+    else
+        range="$remote_sha..$local_sha"
+    fi
+    changes="$(git log --format='%h %s' "$range" -- tools/budgets.txt)"
+    if [ -n "$changes" ]; then
+        echo "pre-push: Budgetänderungen in diesem Push (dem Nutzer im Monatsblick vorlegen):" >&2
+        printf '%s\n' "$changes" >&2
+    fi
+done

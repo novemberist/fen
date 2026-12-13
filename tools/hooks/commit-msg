@@ -3,7 +3,7 @@
 # Nachricht frei von Namen privater Projekte und Gesprächsbezügen (tools/check_names.py).
 set -euo pipefail
 message="$1"
-python3 tools/check_names.py --message "$message" || exit 1
+python3 tools/check_names.py --require-list --message "$message" || exit 1
 missing=0
 while IFS= read -r line; do
     [ -n "$line" ] || continue

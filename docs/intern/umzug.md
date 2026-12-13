@@ -30,4 +30,4 @@ baut, ihre Prüfungen besteht und die Budgets hält.
 ## Ungenanntes ist Archiv
 
 Was die Mitnahmeliste nicht nennt, kommt nicht mit. Taucht es im Graphen als gebraucht auf, wird es entweder eine
-Zeile der Liste (mit Begründung nach den Leitlinien) oder aus dem Nutzer herausgeschnitten.
+Zeile der Liste (mit Begründung nach den Leitlinien) oder aus der Datei, die es einbindet, herausgeschnitten.

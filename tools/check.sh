@@ -41,10 +41,16 @@ guards() {
     grep -h '^FEHLER' "$out/guides.log" "$out/names.log" || true
 }
 
+# Der Beleg gilt für den Stand zu Beginn des Laufs; hat sich während des Laufs etwas geändert, gibt es keinen.
+start_tree="$(tree_hash)"
 finish() {
+    if [ "${#failed[@]}" -eq 0 ] && [ "$(tree_hash)" != "$start_tree" ]; then
+        echo "FEHLER: Während des Laufs hat sich der Stand geändert; kein Beleg. Noch einmal fahren."
+        failed+=(stand)
+    fi
     if [ "${#failed[@]}" -eq 0 ]; then
         if [ "$stage" = full ] || [ "$stage" = daily ] || [ "$stage" = docs ]; then
-            printf '%s\t%s\n' "$(tree_hash)" "$stage" > "$out/receipt"
+            printf '%s\t%s\n' "$start_tree" "$stage" > "$out/receipt"
         fi
         echo "Prüflauf ($stage) BESTANDEN"
         exit 0
@@ -86,7 +92,7 @@ if [ "$stage" != named ]; then
     for group in tools/check/*.sh; do
         name="$(basename "$group" .sh)"
         [ "$name" != lib ] || continue
-        if grep -qE '^# Stufen:.*täglich' "$group" && [ "$stage" != daily ]; then
+        if [ "$(python3 tools/check_budgets.py --stage-of "$group")" = daily ] && [ "$stage" != daily ]; then
             continue
         fi
         groups+=("$name")
@@ -98,10 +104,10 @@ commit="$(git rev-parse --short HEAD 2> /dev/null || echo none)"
 for name in "${groups[@]}"; do
     file="tools/check/$name.sh"
     [ -f "$file" ] || { echo "FEHLER: Gruppe $name gibt es nicht"; failed+=("$name"); continue; }
-    kind=full
-    grep -qE '^# Stufen:.*täglich' "$file" && kind=daily
+    kind="$(python3 tools/check_budgets.py --stage-of "$file")"
     start="$(date +%s.%N)"
-    if bash "$file" > "$out/$name.log" 2>&1; then status=bestanden; else status=gescheitert; failed+=("$name"); fi
+    # Harte Grenze gegen hängende Gruppen; das Budget je Gruppe (60 s) prüft der Wächter danach.
+    if timeout 300 bash "$file" > "$out/$name.log" 2>&1; then status=bestanden; else status=gescheitert; failed+=("$name"); fi
     seconds="$(echo "$(date +%s.%N) - $start" | bc)"
     printf '%s\t%s\t%.1f\n' "$name" "$kind" "$seconds" >> "$out/times.tsv"
     [ "$stage" = named ] || printf '%s\t%s\t%s\t%s\n' "$(date -Iseconds)" "$commit" "$name" "$status" >> "$out/history.tsv"
