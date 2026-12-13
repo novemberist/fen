@@ -1,0 +1,52 @@
+animgraph 1
+# Mitgelieferter Graph der Spielfigur (Vorgabe von controllers.figure mit :animations): wählt die Abläufe nach Tempo,
+# Haltung, Klettern und Sprung. Ablaufnamen sind Rollen; :animations der Figur ersetzt sie
+# ({:idle "Stehen" :walk "Gehen" :aim "Zielen"}). Der Knoten upper (Oberkörper) ist lean-node der Figur oder
+# :nodes {:upper …}; ohne ihn fallen Oberkörper und Neigen weg. Die Steuerung setzt die Parameter je Schritt, das Spiel
+# aiming und pitch.
+parameter speed number                 # m/s über Grund
+parameter pace number                  # min(Weg je Sekunde, speed): Tempo für Geh- und Laufabläufe
+parameter air-time number
+parameter air-grace number 0.12
+parameter run-gate number              # Hälfte von Geh- und Lauftempo der Figur
+parameter climbing boolean
+parameter stance choice stand,crouch,prone stand
+parameter walk-pace number 1           # Tempo, für das die Abläufe gemacht sind (paces, sonst das der Figur)
+parameter run-pace number 1
+parameter sneak-pace number 1
+parameter crawl-pace number 1
+parameter aiming number                # 0 bis 1: Ablauf aim am Oberkörper, blendet über 0,15 s ein und aus
+parameter lean number                  # Neigung des Oberkörpers zur Seite (Bogenmaß, positiv nach rechts)
+parameter pitch number                 # Zielen nach oben (Bogenmaß)
+
+graph main
+  node bewegung machine=Bewegung
+  node tempo speed pace=pace natural=input      # ein Tempo für Quelle und Ziel eines Übergangs, wie play
+  node zielen clip=aim
+  node oben mask root=upper weight=aiming fade=0.15
+  node neigen tilt root=upper lean=lean pitch=pitch
+  wire bewegung tempo.in
+  wire tempo oben.base
+  wire zielen oben.layer
+  wire oben neigen.in
+  wire neigen output
+
+machine Bewegung
+  state Stehen clip=idle
+  state Klettern clip=climb|idle
+  state Kriechen clip=crawl|walk pace=crawl-pace
+  state Liegen clip=prone|idle
+  state Schleichen clip=sneak|walk pace=sneak-pace
+  state Ducken clip=crouch|idle
+  state Springen clip=jump loop=false
+  state Laufen clip=run pace=run-pace
+  state Gehen clip=walk pace=walk-pace
+  transition from=* to=Klettern when="climbing" fade=0.18
+  transition from=* to=Kriechen when="stance == prone and speed > 0.2" fade=0.18
+  transition from=* to=Liegen when="stance == prone" fade=0.18
+  transition from=* to=Schleichen when="stance == crouch and speed > 0.2" fade=0.18
+  transition from=* to=Ducken when="stance == crouch" fade=0.18
+  transition from=* to=Springen when="air-time > air-grace" fade=0.18
+  transition from=* to=Laufen when="speed > run-gate" fade=0.18
+  transition from=* to=Gehen when="speed > 0.4" fade=0.18
+  transition from=* to=Stehen when="speed <= 0.4" fade=0.18

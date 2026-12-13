@@ -1,26 +1,31 @@
-! Skript-API: Gliederpuppen. Ein Glied ist eine Entity mit einem frei drehenden Körper, der ein Knoten einer Figur
-! folgt (bind_node in engine_poses). Dazu das Gelenk zwischen zwei Gliedern, dessen Grenzen für die Ruhelage des
-! Gerüsts gelten statt für die Pose des Augenblicks, und was die Schicht scripts/puppets.fnl vom Gerüst wissen muss
-! (Knoten, Eltern, Eigenschaften aus der Datei).
+! Skript-API: Glieder für Gliederpuppen. Ein Glied ist eine unsichtbare Entity mit einem frei drehenden Körper, die
+! an einem Knoten einer Figur entsteht (Maße aus dessen Quader, Lage und Schwung aus der Pose) und der dieser Knoten
+! von da an folgt (bind_node in engine_poses). Dazu das Gelenk zwischen zwei Gliedern, dessen Grenzen für die
+! Ruhelage des Gerüsts gelten statt für die Pose des Augenblicks, und was die Schicht scripts/puppets.fnl vom Gerüst
+! wissen muss (Knoten, Eltern, Eigenschaften aus der Datei).
 ! Die Engine kennt hier keine Puppe als Ganzes: Welche Knoten Glieder werden, mit welcher Form, Masse und welchen
 ! Gelenken, entscheidet die Schicht; gerechnet wird in der Körperwelt (bodies) wie für alle anderen Körper.
 ! Die Prozeduren api_<name> setzen api/script_api.txt um; aufgerufen werden sie über die erzeugten Schnittstellen in
 ! script_api. Sie dürfen keine Lua-Fehler auslösen und melden Probleme über ihre Rückgabe oder eine Zeile im Terminal.
 module api_puppets
-    use, intrinsic :: iso_c_binding, only: c_bool, c_float, c_int, c_loc, c_null_ptr, c_ptr
+    use, intrinsic :: iso_c_binding, only: c_bool, c_float, c_int, c_int32_t, c_loc, c_null_ptr, c_ptr
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
     use :: clip_hinges, only: hinge_signature, infer_hinge
     use, intrinsic :: iso_fortran_env, only: int64
     use :: api_physics, only: api_body_remove
     use :: animation, only: matrix_quaternion, node_find, pose_matrices
-    use :: api_entities, only: api_detach
-    use :: bodies, only: BODY_DYNAMIC, JOINT_BALL, JOINT_CONE, JOINT_HINGE
-    use :: engine_poses, only: clip_boundary, clip_pose, set_clip_boundary, step_matrix, &
+    use :: api_entities, only: api_despawn, api_detach, api_set_visible, api_spawn
+    use :: api_models, only: model_number
+    use :: bodies, only: BODY_DYNAMIC, JOINT_BALL, JOINT_CONE, JOINT_HINGE, SHAPE_BOX, SHAPE_CAPSULE
+    use :: engine_poses, only: bind_node, clip_boundary, clip_pose, entity_pose, follow_limbs, set_clip_boundary, step_matrix, &
         set_partial_pose, partial_pose_root, guard_partial_carrier
-    use :: engine_world, only: animation_duration, animation_speed, animation_time, drive_count, &
-        drive_limb, drive_node, drive_offset, drive_owner, model_files, physics, scene_entities, shared_text, TICK
+    use :: engine_world, only: animation_duration, animation_loop, animation_speed, animation_time, drive_count, &
+        drive_limb, drive_node, drive_offset, drive_owner, held_index, model_files, physics, scene_entities, shared_text, TICK
     use :: math3d, only: inverse_affine
-    use :: models, only: model
+    use :: meshes, only: FLOATS_PER_VERTEX
+    use :: model_source, only: ALPHA_OPAQUE, source_model
+    use :: models, only: model, offer_model
+    use :: project, only: asset_path
     implicit none
     private
 
@@ -36,7 +41,23 @@ module api_puppets
     end type hinge_estimate
     type(hinge_estimate), allocatable :: hinge_cache(:)
 
-    public :: api_limb_joint, api_node_count, api_node_name, api_node_parent, api_node_properties
+    public :: api_limb, api_limb_joint, api_node_box, api_node_count, api_node_name, api_node_parent, api_node_properties
+
+    ! Das Modell der Glieder: ein winziges Dreieck, das nie zu sehen ist (die Entity ist ausgeblendet). Entities
+    ! brauchen ein Modell; dieses entsteht ohne Datei, damit auch ein gepacktes Spiel es hat.
+    character(len=*), parameter :: LIMB_MODEL = "engine/limb"
+    logical :: limb_model_made = .false.
+    ! Eine Kapsel ist mindestens so lang (halbe Strecke zwischen den Kuppen), ein Glied mindestens so schwer.
+    real(c_float), parameter :: SHORTEST = 1.0e-3_c_float, LIGHTEST = 1.0e-3_c_float
+    ! Die Figur, deren Pose zuletzt noch aus ihrem Ablauf kam, als ihr erstes Glied entstand, und der Schritt der
+    ! Körperwelt dabei: Nur solange beide stimmen, bekommen weitere Glieder ihren Schwung aus dem Ablauf (der
+    ! läuft unter einer Puppe unsichtbar weiter und hat später nichts mehr mit ihrer Lage zu tun).
+    integer :: fresh_figure = -1, fresh_step = -1
+    ! Die Geschwindigkeit dessen, was diese Figur trug, als ihr erstes Glied entstand. Danach steht die Figur am Ort
+    ! ihres ersten Glieds; ihr Weg in diesem Schritt wäre dann der Sprung dorthin.
+    real(c_float) :: fresh_velocity(3) = 0.0_c_float
+    ! Ergebnis von api_node_box: untere Ecke, obere Ecke, und 1, wenn der Knoten einen Quader hat.
+    real(c_float), target :: node_box(7) = 0.0_c_float
 
 contains
 
@@ -287,6 +308,172 @@ contains
         joint = int(made - 1, c_int)
     end function api_limb_joint
 
+    ! Legt am Knoten node_name der Figur ein Glied an: eine unsichtbare Entity in der Mitte des Quaders des
+    ! Knotens, mit dessen Lage und einem frei drehenden Körper in den Maßen des Quaders (shape 0: Kapsel entlang der
+    ! längsten Achse des Quaders, ihr Radius das Mittel der beiden anderen halben Maße; 1: Quader), mit der Masse
+    ! mass. Geschwindigkeit und Drehgeschwindigkeit kommen aus der Pose zu dieser und zur vorigen Zeit des Ablaufs,
+    ! dazu die Bewegung dessen, woran die Figur hängt (sonst ihre eigene). Der Knoten folgt danach dem Glied.
+    ! Liefert die Kennung des Glieds oder -1 (kein bewegtes Modell, kein solcher Knoten, kein Quader, kein Platz).
+    function api_limb(figure_handle, node_name, shape, mass) result(id)
+        integer(c_int), intent(in) :: figure_handle, shape
+        character(len=*), intent(in) :: node_name
+        real(c_float), intent(in) :: mass
+        integer(c_int) :: id
+
+        type(model), pointer :: shown
+        real(c_float), allocatable :: now(:, :, :), moving(:, :, :), earlier(:, :, :)
+        real(c_float) :: placed(4, 4), node_world(4, 4), axes(3, 3), stretch(3), middle(3), half(3), body_half(3)
+        real(c_float) :: turn(3, 3), center(4), velocity(3), spin(3), before, radius, facing(3, 3), was(4), is(4), sample_step
+        integer :: figure, node, zone, long, limb, k, kind
+        logical :: ok, swinging
+
+        id = -1
+        figure = scene_entities%resolve(int(figure_handle))
+        if (.not. scene_entities%is_alive(figure)) return
+        shown => model_files%loaded_model(scene_entities%model_of(figure + 1))
+        if (.not. allocated(shown%skeleton)) then
+            print '(a)', "limb: Die Entity hat kein Modell mit Knoten (Bewegungsabläufen)."
+            return
+        end if
+        node = node_find(shown%skeleton, node_name)
+        if (node == 0) return
+        zone = shown%node_boxes%find(node)
+        if (zone == 0) then
+            print '(3a)', "limb: Der Knoten „", node_name, "“ hat keinen Quader, aus dem das Glied seine Maße bekäme."
+            return
+        end if
+        if (any(shown%node_boxes%high(:, zone) < shown%node_boxes%low(:, zone))) return
+
+        ! Solange die Pose noch die des Ablaufs ist, kommt aus ihm auch der Schwung.
+        if (held_index(figure) == 0 .or. partial_pose_root(figure) > 0) then
+            fresh_figure = int(figure_handle)
+            fresh_step = physics%step_number
+            fresh_velocity = carried(figure)
+        end if
+        swinging = fresh_figure == int(figure_handle) .and. fresh_step == physics%step_number
+
+        allocate (now(4, 4, size(shown%skeleton%parent)))
+        call entity_pose(figure, shown%skeleton, now)
+        placed = scene_entities%world_matrix(figure + 1)
+        node_world = matmul(placed, now(:, :, node))
+        do k = 1, 3
+            stretch(k) = max(norm2(node_world(1:3, k)), 1.0e-6_c_float)
+            axes(:, k) = node_world(1:3, k) / stretch(k)
+        end do
+        middle = 0.5_c_float * (shown%node_boxes%low(:, zone) + shown%node_boxes%high(:, zone))
+        half = 0.5_c_float * (shown%node_boxes%high(:, zone) - shown%node_boxes%low(:, zone)) * stretch
+        center = matmul(node_world, [middle, 1.0_c_float])
+
+        ! turn: die Achsen des Körpers im Raum des Knotens. Ein Quader liegt wie der Knoten; die Strecke einer
+        ! Kapsel (die y-Achse ihrer Lage) kommt auf die längste Achse des Quaders.
+        turn = 0.0_c_float
+        if (shape == 1) then
+            kind = SHAPE_BOX
+            body_half = half
+            do k = 1, 3
+                turn(k, k) = 1.0_c_float
+            end do
+        else
+            kind = SHAPE_CAPSULE
+            long = maxloc(half, dim=1)
+            radius = 0.5_c_float * (sum(half) - half(long))
+            body_half = [radius, max(half(long) - radius, SHORTEST), radius]
+            ! Die Achsen reihum getauscht, damit es eine Drehung bleibt: y auf die lange Achse, z auf die nächste.
+            turn(long, 2) = 1.0_c_float
+            turn(modulo(long, 3) + 1, 3) = 1.0_c_float
+            turn(modulo(long + 1, 3) + 1, 1) = 1.0_c_float
+        end if
+
+        call make_limb_model()
+        id = api_spawn(LIMB_MODEL)
+        if (id < 0) return
+        limb = scene_entities%resolve(int(id))
+        call api_set_visible(id, .false._c_bool)
+        call scene_entities%set_transform(limb, center(1:3), [0.0_c_float, 0.0_c_float, 0.0_c_float], &
+                                          [1.0_c_float, 1.0_c_float, 1.0_c_float])
+        call physics%set_body(limb + 1, kind, body_half, .true.)
+        physics%inverse_mass(limb + 1) = 1.0_c_float / max(mass, LIGHTEST)
+        call physics%set_turning(limb + 1, .true., matrix_quaternion(matmul(axes, turn)))
+
+        ! Schwung: der Weg dessen, woran die Figur hängt, und die Bewegung des Knotens im Ablauf seit dem vorigen
+        ! Schritt (Ort der Mitte und Drehung), gedreht wie die Figur.
+        velocity = 0.0_c_float
+        spin = 0.0_c_float
+        if (swinging) then
+            velocity = fresh_velocity
+            allocate (moving(4, 4, size(now, 3)), earlier(4, 4, size(now, 3)))
+            sample_step = TICK
+            before = animation_time(figure) - TICK * animation_speed(figure)
+            if (clip_boundary(figure) >= 0.0_c_float) then
+                ! Der neue Übergang läuft mit Tempo 1. Am Beginn ist nur das vorhandene Teilstück messbar.
+                before = max(before, 0.0_c_float)
+                sample_step = max(animation_time(figure) - before, tiny(1.0_c_float))
+            end if
+            if (before < 0.0_c_float) then
+                before = merge(before + animation_duration(figure), 0.0_c_float, &
+                               animation_loop(figure) .and. animation_duration(figure) > TICK)
+            end if
+            call clip_pose(figure, shown%skeleton, moving)
+            call clip_pose(figure, shown%skeleton, earlier, max(before, 0.0_c_float))
+            if (clip_boundary(figure) == 0.0_c_float) then
+                ! after=0: Vorwärtsdifferenz aus dem Anfang und dem nächsten festen Zeitpunkt.
+                sample_step = min(TICK, animation_duration(figure))
+                sample_step = max(sample_step, tiny(1.0_c_float))
+                call clip_pose(figure, shown%skeleton, moving, sample_step)
+            end if
+            is = matmul(moving(:, :, node), [middle, 1.0_c_float])
+            was = matmul(earlier(:, :, node), [middle, 1.0_c_float])
+            if (clip_boundary(figure) >= 0.0_c_float) then
+                velocity = velocity + matmul(placed(1:3, 1:3), is(1:3) - was(1:3)) / sample_step
+            else
+                velocity = velocity + matmul(placed(1:3, 1:3), is(1:3) - was(1:3)) / TICK
+            end if
+            do k = 1, 3
+                facing(:, k) = placed(1:3, k) / max(norm2(placed(1:3, k)), 1.0e-6_c_float)
+            end do
+            if (clip_boundary(figure) >= 0.0_c_float) then
+                spin = matmul(facing, turned(unit_axes(earlier(1:3, 1:3, node)), &
+                              unit_axes(moving(1:3, 1:3, node)))) / sample_step
+            else
+                spin = matmul(facing, turned(unit_axes(earlier(1:3, 1:3, node)), unit_axes(moving(1:3, 1:3, node)))) / TICK
+            end if
+        end if
+        physics%velocity_x(limb + 1) = velocity(1)
+        physics%velocity_y(limb + 1) = velocity(2)
+        physics%velocity_z(limb + 1) = velocity(3)
+        physics%angular(:, limb + 1) = spin
+
+        call bind_node(figure, shown%skeleton, node, limb, ok)
+        if (.not. ok) then
+            call api_despawn(id)
+            id = -1
+            return
+        end if
+        ! Die Figur steht gleich am Ort ihres ersten Glieds, nicht erst nach dem nächsten Schritt.
+        call follow_limbs()
+    end function api_limb
+
+    ! Der Quader am Knoten node_name im Raum des Knotens (siehe node_box_set in models): untere Ecke, obere Ecke,
+    ! dann 1, wenn es ihn gibt (sonst alles 0). Gültig bis zum nächsten Aufruf.
+    function api_node_box(figure_handle, node_name) result(address)
+        integer(c_int), intent(in) :: figure_handle
+        character(len=*), intent(in) :: node_name
+        type(c_ptr) :: address
+
+        type(model), pointer :: shown
+        integer :: node, box
+
+        address = c_loc(node_box)
+        node_box = 0.0_c_float
+        shown => rigged(figure_handle)
+        if (.not. associated(shown)) return
+        node = node_find(shown%skeleton, node_name)
+        if (node == 0) return
+        box = shown%node_boxes%find(node)
+        if (box == 0) return
+        node_box = [shown%node_boxes%low(:, box), shown%node_boxes%high(:, box), 1.0_c_float]
+    end function api_node_box
+
     ! Zahl der Knoten im Gerüst des Modells der Entity; 0 ohne bewegtes Modell.
     function api_node_count(entity_handle) result(count)
         integer(c_int), intent(in) :: entity_handle
@@ -407,4 +594,23 @@ contains
         rotation = rotation * (angle / sine)
     end function turned
 
+    ! Legt das Modell der Glieder an, wenn es noch keines gibt (siehe LIMB_MODEL).
+    subroutine make_limb_model()
+        type(source_model) :: made
+
+        if (limb_model_made) return
+        allocate (made%mesh%vertices(FLOATS_PER_VERTEX, 3), made%mesh%indices(3), made%parts(1))
+        made%mesh%vertices = 0.0_c_float
+        made%mesh%vertices(1, 2) = 1.0e-3_c_float
+        made%mesh%vertices(3, 3) = -1.0e-3_c_float
+        made%mesh%vertices(5, :) = 1.0_c_float
+        made%mesh%indices = int([0, 1, 2], c_int32_t)
+        made%parts(1)%material = "Glied"
+        made%parts(1)%first_index = 0
+        made%parts(1)%index_count = 3
+        made%parts(1)%texture_path = ""
+        made%parts(1)%alpha_mode = ALPHA_OPAQUE
+        call offer_model(asset_path(LIMB_MODEL), made)
+        limb_model_made = model_number(LIMB_MODEL) > 0
+    end subroutine make_limb_model
 end module api_puppets

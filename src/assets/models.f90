@@ -86,6 +86,18 @@ module models
         logical :: numeric = .false.
     end type cube_map_source
 
+    ! Quader an Knoten eines Gerüsts (Maße der Glieder einer Gliederpuppe): je Quader sein Knoten (ab 1) und seine
+    ! Ecken im Raum des Knotens. Ein Quader je Knoten; seine Nummer ist die Stelle in der Liste.
+    type :: node_box_set
+        integer, allocatable :: node(:)
+        real(c_float), allocatable :: low(:, :), high(:, :)
+        integer :: count = 0
+    contains
+        procedure :: include => node_box_include
+        procedure :: place => node_box_place
+        procedure :: find => node_box_find
+    end type node_box_set
+
     ! Der Name eines Bilds im Textur-Cache: Dateipfad oder `<Datei>#image<N>` für eingebettete Bilder.
     type :: map_name
         character(len=:), allocatable :: text
@@ -292,6 +304,8 @@ module models
         ! Nur bei bewegten Modellen: Knoten und Bewegungsabläufe.
         type(rig), allocatable :: skeleton
         integer :: pose_size = 0                       ! Matrizen je Exemplar: Knoten und Gelenke aller Häute
+        ! Nur bei bewegten Modellen: je Knoten mit starren Teilen der Quader um deren Eckpunkte (im Raum des Knotens).
+        type(node_box_set) :: node_boxes
         ! Nur bei starren Modellen: Eckpunkte (3, Anzahl) und Dreiecke (je drei Nummern ab 0) im Hauptspeicher, für
         ! Körper, die gegen das Netz selbst kollidieren.
         type(prepared_mesh_tree), allocatable :: collision_tree
@@ -562,6 +576,67 @@ module models
 
 
 contains
+
+    ! Erweitert den Quader des Knotens node um die Punkte points (3, n; im Raum des Knotens); gibt es ihn nicht,
+    ! entsteht er aus ihnen.
+    pure subroutine node_box_include(self, node, points)
+        class(node_box_set), intent(inout) :: self
+        integer, intent(in) :: node
+        real(c_float), intent(in) :: points(:, :)
+
+        integer :: box
+
+        if (size(points, 2) == 0) return
+        box = self%find(node)
+        if (box == 0) then
+            call self%place(node, minval(points, dim=2), maxval(points, dim=2))
+        else
+            self%low(:, box) = min(self%low(:, box), minval(points, dim=2))
+            self%high(:, box) = max(self%high(:, box), maxval(points, dim=2))
+        end if
+    end subroutine node_box_include
+
+    ! Setzt den Quader des Knotens node auf low bis high (im Raum des Knotens); legt ihn an, wenn es ihn nicht gibt.
+    pure subroutine node_box_place(self, node, low, high)
+        class(node_box_set), intent(inout) :: self
+        integer, intent(in) :: node
+        real(c_float), intent(in) :: low(3), high(3)
+
+        integer, allocatable :: more_node(:)
+        real(c_float), allocatable :: more_low(:, :), more_high(:, :)
+        integer :: box
+
+        box = self%find(node)
+        if (box == 0) then
+            if (.not. allocated(self%node)) allocate (self%node(4), self%low(3, 4), self%high(3, 4))
+            if (self%count == size(self%node)) then
+                allocate (more_node(2 * self%count), more_low(3, 2 * self%count), more_high(3, 2 * self%count))
+                more_node(:self%count) = self%node(:self%count)
+                more_low(:, :self%count) = self%low(:, :self%count)
+                more_high(:, :self%count) = self%high(:, :self%count)
+                call move_alloc(more_node, self%node)
+                call move_alloc(more_low, self%low)
+                call move_alloc(more_high, self%high)
+            end if
+            self%count = self%count + 1
+            box = self%count
+            self%node(box) = node
+        end if
+        self%low(:, box) = low
+        self%high(:, box) = high
+    end subroutine node_box_place
+
+    ! Die Nummer des Quaders am Knoten node, 0 für keinen.
+    pure function node_box_find(self, node) result(box)
+        class(node_box_set), intent(in) :: self
+        integer, intent(in) :: node
+        integer :: box
+
+        do box = 1, self%count
+            if (self%node(box) == node) return
+        end do
+        box = 0
+    end function node_box_find
 
     ! Nur vollständig passende Materialbereiche liefern Herkunft. Gelände kürzt die Kollisionsindizes
     ! um die Schürze, während sein Zeichenbereich größer bleibt: Dort ist der Teil unbekannt.
@@ -2127,6 +2202,7 @@ contains
                 coarse%stencil_volume = fine%stencil_volume
                 coarse%stencil_gate = fine%stencil_gate
                 coarse%pose_size = fine%pose_size
+                coarse%node_boxes = fine%node_boxes
                 if (allocated(coarse%skeleton)) deallocate (coarse%skeleton)
                 if (allocated(fine%skeleton)) coarse%skeleton = fine%skeleton
                 do part = 1, min(size(coarse%parts), size(source%coarse_first))
@@ -3290,6 +3366,15 @@ contains
                 call load_leave(bounds_watch)
                 item%low = -item%bound
                 item%high = item%bound
+                ! Quader je Knoten: Die Eckpunkte starrer Teile liegen im Raum ihres Knotens.
+                do part = 1, size(parsed%parts)
+                    if (parsed%parts(part)%skin > 0 .or. parsed%parts(part)%node <= 0) cycle
+                    associate (first => parsed%parts(part)%first_index, count => parsed%parts(part)%index_count)
+                        if (count <= 0) cycle
+                        call item%node_boxes%include(parsed%parts(part)%node, &
+                                                     parsed%mesh%vertices(1:3, parsed%mesh%indices(first + 1:first + count) + 1))
+                    end associate
+                end do
             else if (.not. present(deferred)) then
                 ! Ohne Gerüst wirken Nachbesserungen und Quellen nicht; gebaut ist trotzdem mit ihrem Stand.
                 call self%clip_sources%note_built(path, edits_file_of(path))

@@ -1,0 +1,49 @@
+animgraph 1
+# Mitgelieferter Graph der NPCs (Vorgabe von npcs.npc mit :animations): wählt die Abläufe nach Tempo, Haltung,
+# Klettern und Sprung. Ablaufnamen sind Rollen; :animations des NPC ersetzt sie. Der Knoten upper (Oberkörper) trägt
+# den Ablauf aim, solange aiming über 0 ist.
+parameter speed number                 # gewolltes Tempo (wish) in m/s
+parameter pace number                  # min(Weg je Sekunde, speed)
+parameter air-time number
+parameter run-gate number              # Hälfte von Geh- und Lauftempo
+parameter climbing boolean
+parameter stance choice stand,crouch,prone stand
+parameter walk-pace number 1
+parameter run-pace number 1
+parameter sneak-pace number 1
+parameter crawl-pace number 1
+parameter aiming number                # 0 bis 1: Ablauf aim am Oberkörper, blendet über 0,15 s ein und aus
+parameter lean number                  # Neigung des Oberkörpers zur Seite (Bogenmaß, positiv nach rechts)
+parameter pitch number                 # Zielen nach oben (Bogenmaß)
+
+graph main
+  node bewegung machine=Bewegung
+  node tempo speed pace=pace natural=input
+  node zielen clip=aim
+  node oben mask root=upper weight=aiming fade=0.15
+  node neigen tilt root=upper lean=lean pitch=pitch
+  wire bewegung tempo.in
+  wire tempo oben.base
+  wire zielen oben.layer
+  wire oben neigen.in
+  wire neigen output
+
+machine Bewegung
+  state Stehen clip=idle
+  state Klettern clip=climb|idle
+  state Schleichen clip=sneak|idle pace=sneak-pace
+  state Ducken clip=crouch|idle
+  state Kriechen clip=crawl|idle pace=crawl-pace
+  state Liegen clip=prone|idle
+  state Springen clip=jump loop=false
+  state Laufen clip=run pace=run-pace
+  state Gehen clip=walk pace=walk-pace
+  transition from=* to=Klettern when="climbing" fade=0.2
+  transition from=* to=Schleichen when="stance == crouch and speed > 0.2" fade=0.2
+  transition from=* to=Ducken when="stance == crouch" fade=0.2
+  transition from=* to=Kriechen when="stance == prone and speed > 0.2" fade=0.2
+  transition from=* to=Liegen when="stance == prone" fade=0.2
+  transition from=* to=Springen when="air-time > 0.15" fade=0.2
+  transition from=* to=Laufen when="speed > run-gate" fade=0.2
+  transition from=* to=Gehen when="speed > 0.2" fade=0.2
+  transition from=* to=Stehen when="speed <= 0.2" fade=0.2

@@ -1,0 +1,6 @@
+# Träger einer Entity ohne eigenes Modell (Komponente script an einer Zone oder Marke): ein winziges Dreieck, das
+# nie sichtbar wird. scripts/scenes.fnl stellt es unsichtbar und ohne Schatten auf.
+v 0 0 0
+v 0.001 0 0
+v 0 0.001 0
+f 1 2 3

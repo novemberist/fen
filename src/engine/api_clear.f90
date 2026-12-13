@@ -23,8 +23,7 @@ module api_clear
     use :: engine_world, only: reach_count, reach_free, reach_head, reach_owner, reach_used, reach_watch
     use :: engine_world, only: node_mark_free, node_mark_head, node_mark_used, swap_count, swap_marks
     use :: engine_area_environment, only: area_world
-    use :: api_nav, only: nav_characters_clear
-    use :: api_nav_decks, only: decks_clear
+    use :: api_nav, only: nav_characters_clear, path_held
     use :: api_entities, only: api_despawn
     use :: api_terrain, only: api_terrain_clear
     use :: api_views, only: api_views_clear
@@ -73,7 +72,7 @@ contains
         call reset_entity_blends()
         call reset_entity_program_maps()
         call nav_characters_clear()
-        call decks_clear()
+        path_held = .false.
         call api_views_clear()
         ! Reflexionsproben gehören zur Welt.
         call reflection_probes_release()

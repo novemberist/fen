@@ -44,7 +44,6 @@ module engine_state
     use :: api_sky_time
     use :: api_effects
     use :: api_nav
-    use :: api_nav_decks
     use :: api_scatter
     use :: api_world_texts
     use :: api_ribbons

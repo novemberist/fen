@@ -1,0 +1,54 @@
+animgraph 1
+# Mitgelieferter Graph der Komponente PlayerFigure: gilt für eine Spielfigur mit Modell ohne Zeile animation.
+# Derselbe Aufbau wie figure.animgraph (Vorgabe von controllers.figure mit :animations), aber jeder Ablauf nennt
+# übliche Namen als Alternativen (clip=a|b: der erste, den das Modell hat): klein (idle, walk, run, jump, crouch,
+# sneak, prone, crawl, aim, climb), groß (Idle, Walk …) und die deutschen Namen der Testfigur walker.glb
+# (Stehen, Gehen, Laufen, Springen, Ducken, Schleichen, Liegen, Kriechen, Zielen). Ein Modell mit anderen Namen nennt
+# einen eigenen Graphen (animation graph=…). Der Knoten upper (Oberkörper) fällt ohne ihn weg. Die Parameter setzt
+# die Steuerung je Schritt. Gleich mit figure.animgraph bis auf die Namen.
+parameter speed number                 # m/s über Grund
+parameter pace number                  # min(Weg je Sekunde, speed): Tempo für Geh- und Laufabläufe
+parameter air-time number
+parameter air-grace number 0.12
+parameter run-gate number              # Hälfte von Geh- und Lauftempo der Figur
+parameter climbing boolean
+parameter stance choice stand,crouch,prone stand
+parameter walk-pace number 1           # Tempo, für das die Abläufe gemacht sind (paces, sonst das der Figur)
+parameter run-pace number 1
+parameter sneak-pace number 1
+parameter crawl-pace number 1
+parameter aiming number                # 0 bis 1: Ablauf aim am Oberkörper, blendet über 0,15 s ein und aus
+parameter lean number                  # Neigung des Oberkörpers zur Seite (Bogenmaß, positiv nach rechts)
+parameter pitch number                 # Zielen nach oben (Bogenmaß)
+
+graph main
+  node bewegung machine=Bewegung
+  node tempo speed pace=pace natural=input      # ein Tempo für Quelle und Ziel eines Übergangs, wie play
+  node zielen clip=aim|Aim|Zielen
+  node oben mask root=upper weight=aiming fade=0.15
+  node neigen tilt root=upper lean=lean pitch=pitch
+  wire bewegung tempo.in
+  wire tempo oben.base
+  wire zielen oben.layer
+  wire oben neigen.in
+  wire neigen output
+
+machine Bewegung
+  state Stehen clip=idle|Idle|Stehen
+  state Klettern clip=climb|Climb|Klettern|idle|Idle|Stehen
+  state Kriechen clip=crawl|Crawl|Kriechen|walk|Walk|Gehen pace=crawl-pace
+  state Liegen clip=prone|Prone|Liegen|idle|Idle|Stehen
+  state Schleichen clip=sneak|Sneak|Schleichen|walk|Walk|Gehen pace=sneak-pace
+  state Ducken clip=crouch|Crouch|Ducken|idle|Idle|Stehen
+  state Springen clip=jump|Jump|Springen loop=false
+  state Laufen clip=run|Run|Laufen pace=run-pace
+  state Gehen clip=walk|Walk|Gehen pace=walk-pace
+  transition from=* to=Klettern when="climbing" fade=0.18
+  transition from=* to=Kriechen when="stance == prone and speed > 0.2" fade=0.18
+  transition from=* to=Liegen when="stance == prone" fade=0.18
+  transition from=* to=Schleichen when="stance == crouch and speed > 0.2" fade=0.18
+  transition from=* to=Ducken when="stance == crouch" fade=0.18
+  transition from=* to=Springen when="air-time > air-grace" fade=0.18
+  transition from=* to=Laufen when="speed > run-gate" fade=0.18
+  transition from=* to=Gehen when="speed > 0.4" fade=0.18
+  transition from=* to=Stehen when="speed <= 0.4" fade=0.18

@@ -111,7 +111,7 @@ program fen
         "--track-select id felder  Entitykennung und kommagetrennte Felder, etwa 38 x,y,z,vx; mehrfach möglich", &
         "                      (x/y/z, vx/vy/vz, rx/ry/rz); braucht --track, ergänzt die Auswahl des Skripts", &
         "--report-at n was     nach dem Schritt n einen Abzug als Text schreiben (mehrfach möglich): was ist world,", &
-        "                      things, npcs, agents, puppets, movers, lights, joints …, ein Suchtext wie bei find-things", &
+        "                      things, npcs, puppets, movers, lights, joints …, ein Suchtext wie bei find-things", &
         "                      oder ein Fennel-Ausdruck in Klammern, etwa '(changes :a)'. Der Text steht in", &
         "                      build/reports/<Schritt>-<was>.txt, das Terminal nennt Pfad und Zeilenzahl. Nur im", &
         "                      Entwicklungsmodus; die Zeit läuft wie bei --screenshot in festen Schritten", &

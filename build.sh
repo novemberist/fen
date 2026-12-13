@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Einziger Einstiegspunkt für den Build: Shader übersetzen, danach fpm.
+# Einziger Einstiegspunkt für den Build: Skript-API erzeugen, Fennel und Shader übersetzen, danach fpm.
 #   ./build.sh [fpm-Argumente]                  baut alles im Profil $PROFILE (Vorgabe debug)
 #   ./build.sh --profile-flags [Profil …]       nennt je Profil die Compileroptionen, baut nichts
 # Schalter FPM_COMMAND: der fpm-Befehl statt build (run, test).
@@ -30,7 +30,7 @@ if [ "${1:-}" = --profile-flags ]; then
 fi
 
 profile="${PROFILE:-debug}"
-flags="$(profile_flag_of "$profile")" || { echo "Unbekanntes PROFILE: $profile (debug, release, dist, sanitize, temps)" >&2; exit 2; }
+profile_flags="$(profile_flag_of "$profile")" || { echo "Unbekanntes PROFILE: $profile (debug, release, dist, sanitize, temps)" >&2; exit 2; }
 
 mkdir -p build
 # Zwei Aufrufe im selben Verzeichnis warten aufeinander; ein laufendes Programm hält die Sperre nicht.
@@ -40,6 +40,211 @@ if ! flock -n 8; then
     flock 8
 fi
 
+# Erlaubte globale Namen beim Übersetzen: Die Engine lädt Fennel-Quellen im Entwicklungsmodus über fennel.dofile und
+# prüft dabei mit Fennels Vorgabe allowedGlobals = die Namen der Lua-Umgebung (Standardbibliotheken und
+# scripts/dev_bootstrap.lua); ein unbekannter Name beendet den Start dort mit „unknown identifier“. Dieselbe Liste holt
+# der Bau einmal über tools/fennel_globals.lua (eine Quelle: engine_allowed_globals in dev_bootstrap.lua) und übersetzt
+# mit `--globals-only`: Ein unbekannter Name scheitert so schon hier, mit Datei, Zeile und Namen, statt erst beim Laden.
+fennel_globals_list=
+ensure_fennel_globals() {
+    [ -n "$fennel_globals_list" ] && return 0
+    if ! fennel_globals_list="$(luajit tools/fennel_globals.lua)"; then
+        echo "build.sh: FEHLER: tools/fennel_globals.lua konnte die erlaubten globalen Namen nicht ermitteln" >&2
+        exit 1
+    fi
+}
+
+# Übersetzt eine Quelle in ihre Ausgabe; die Ausgabe erscheint erst bei Erfolg, sonst bliebe eine leere .lua stehen,
+# die auch eine Rücknahme der Änderung nicht mehr repariert. Scheitert die Übersetzung, endet der ganze Bau sofort mit
+# Status 1 und nennt die Quelle (die Meldung des Übersetzers steht davor). Die Ausgabe prüft danach LuaJIT auf Syntax:
+# Fennel übersetzt auch Dateien, die Lua nicht lädt (mehr als 200 lokale Namen in einer Funktion, mehr als 60
+# Upvalues), und der Fehler erschiene sonst erst beim Start.
+#
+# Übersetzt wird mit tools/fennel_compile.lua auf demselben Lua wie `fennel --compile` (gleiche Optionen, gleiches
+# Lua für Quellen mit vollständigem Kopf). Scheitert eine Quelle an einem unbekannten Namen, löst der Treiber die Namen
+# der Standardschichten auf (automatische Importe, scripts/auto_import.lua; Liste build/scripts/_layer_names.lua aus
+# tools/layer_names.lua) und schreibt die aufgelösten Namen nach <Ausgabe>.imports.
+compile_fennel() {
+    local out="$1" src="$2" tmp
+    shift 2
+    tmp="$out.tmp.$$"
+    ensure_fennel_globals
+    if ! lua tools/fennel_compile.lua --layer-names build/scripts/_layer_names.lua "$@" \
+        --globals-only "$fennel_globals_list" --imports "$out.imports" --compile "$src" > "$tmp"; then
+        rm -f "$tmp" "$out.imports"
+        echo "build.sh: FEHLER: Fennel hat $src nicht übersetzt (Meldung des Übersetzers oben)" >&2
+        exit 1
+    fi
+    if [ ! -s "$tmp" ]; then
+        rm -f "$tmp"
+        echo "build.sh: FEHLER: Fennel gab für $src keine Ausgabe" >&2
+        exit 1
+    fi
+    if ! luajit -bl "$tmp" > /dev/null 2> "$tmp.err"; then
+        echo "build.sh: FEHLER: Die Übersetzung von $src ist kein gültiges Lua:" >&2
+        sed "s|$tmp|$src (übersetzt)|" "$tmp.err" >&2
+        rm -f "$tmp" "$tmp.err"
+        exit 1
+    fi
+    rm -f "$tmp.err"
+    mv -f "$tmp" "$out"
+}
+
+# Die Engine-Skripte (scripts/) misst build.sh am Inhalt, nicht am Zeitstempel: build/scripts/.manifest hält je Quelle
+# (scripts/*.fnl, scripts/*.lua) den SHA-256 und einen Rezeptwert (Fennel-Fassung, Aufruf, build.sh, Treiber). Übersetzt
+# wird nur, was sich geändert hat; ein geändertes Makro (*-macros.fnl oder als import-macros eingebunden) übersetzt
+# alle neu, weil seine Nutzer selbst unverändert sind. Erst nach erfolgreicher Übersetzung ersetzt die neue
+# Manifestdatei die alte: Ein gescheiterter Lauf übersetzt beim nächsten Mal wieder alles Geänderte. Eine Quelle, die
+# während des Übersetzens neu geschrieben wird, weicht beim nächsten Lauf ab und wird dann übersetzt.
+translate_fennel_scripts() {
+    local manifest=build/scripts/.manifest
+    local manifest_new="$manifest.new"
+    local recipe src path module name compiled full= manifest_missing= layer_names_changed
+    local -a sources=() changed=() compile=() lua_modules=() auto=()
+    mkdir -p build/scripts
+    # Das Rezept nimmt auch den Treiber und die automatischen Importe auf: Ihr Ergebnis steckt in jeder Übersetzung.
+    recipe="$(fennel --version 2>&1 | head -n 1) | tools/fennel_compile.lua --add-macro-path scripts/?.fnl --compile | $(sha256sum build.sh tools/fennel_compile.lua tools/layer_names.lua scripts/auto_import.lua | cut -d' ' -f1 | tr '\n' ' ')"
+    for src in scripts/*.fnl scripts/*.lua; do
+        if [ -e "$src" ]; then sources+=("$src"); fi
+    done
+    {
+        printf '%s\trecipe\n' "$(printf '%s\n' "$recipe" | sha256sum | cut -d' ' -f1)"
+        if [ "${#sources[@]}" -gt 0 ]; then
+            LC_ALL=C sha256sum "${sources[@]}" | awk '{ print $1 "\t" $2 }'
+        fi
+    } > "$manifest_new"
+
+    if [ ! -e "$manifest" ]; then
+        # Erster Lauf (oder Manifest gelöscht): alles übersetzen.
+        manifest_missing=1
+        changed=(recipe "${sources[@]}")
+    elif ! cmp -s "$manifest" "$manifest_new"; then
+        mapfile -t changed < <(
+            awk -F'\t' '
+                NR == FNR { old[$2] = $1; next }
+                { new[$2] = $1 }
+                END {
+                    for (path in new) if (!(path in old) || old[path] != new[path]) print path
+                    for (path in old) if (!(path in new)) print path
+                }' "$manifest" "$manifest_new")
+    fi
+
+    # Fehlt eine Ausgabe oder ist sie leer (Bauordner aufgeräumt, Übersetzung abgebrochen), gilt die Quelle als
+    # geändert; sonst bliebe eine gelöschte build/scripts/x.lua für immer weg.
+    for src in "${sources[@]}"; do
+        case "$src" in *-macros.fnl) continue ;; esac
+        if [ ! -s "build/scripts/$(basename "${src%.*}").lua" ]; then
+            case " ${changed[*]} " in
+                *" $src "*) ;;
+                *) changed+=("$src") ;;
+            esac
+        fi
+    done
+    # Ohne Liste der Namen (gelöscht, erster Bau) läuft der Block unten, der sie erzeugt.
+    [ -s build/scripts/_layer_names.lua ] || changed+=(layer-names)
+
+    if [ "${#changed[@]}" -eq 0 ]; then
+        rm -f "$manifest_new"
+        return 0
+    fi
+    # Ein geändertes Rezept oder Makro übersetzt alles neu, ebenso ein geändertes Modul, das jemand als Makro
+    # einbindet: Sein erzeugter Code steckt in den Nutzern, die selbst unverändert sind.
+    for path in "${changed[@]}"; do
+        case "$path" in
+            recipe|*-macros.fnl) full=1 ;;
+            *.fnl)
+                module="$(basename "${path%.fnl}")"
+                # Nur die Einbindung selbst zählt, nicht irgendein Vorkommen des Namens in der Datei.
+                if grep -lE "\((import-macros|require-macros)[^)]*:$module([^[:alnum:]_-]|$)" \
+                    scripts/*.fnl > /dev/null 2>&1; then
+                    full=1
+                fi ;;
+        esac
+    done
+    if [ -n "$full" ]; then
+        for src in "${sources[@]}"; do
+            case "$src" in
+                *.fnl) compile+=("$src") ;;
+                *.lua) lua_modules+=("$src") ;;
+            esac
+        done
+    else
+        for path in "${changed[@]}"; do
+            case "$path" in
+                *.fnl) if [ -e "$path" ]; then compile+=("$path"); fi ;;
+                *.lua) if [ -e "$path" ]; then lua_modules+=("$path"); fi ;;
+            esac
+        done
+    fi
+
+    # Übersetzte Skripte, deren Quelle es nicht mehr gibt (umbenannt, verschoben), fliegen heraus; sie würden sonst
+    # weiter gefunden. Gelöscht wird nur, wenn unter scripts/ weder x.fnl noch x.lua steht: Sonst nähme die
+    # Umbenennung x.lua → x.fnl die frische Übersetzung gleich wieder weg. Beim ersten Lauf fehlt die Auskunft des
+    # Manifests; dann prüft die Schleife danach jede Ausgabe.
+    for path in "${changed[@]}"; do
+        case "$path" in
+            scripts/*.fnl|scripts/*.lua)
+                if [ ! -e "$path" ]; then
+                    name="$(basename "${path%.*}")"
+                    [ -e "scripts/$name.fnl" ] || [ -e "scripts/$name.lua" ] || rm -f "build/scripts/$name.lua"
+                fi ;;
+        esac
+    done
+    if [ -n "$manifest_missing" ]; then
+        for compiled in build/scripts/*.lua; do
+            [ -e "$compiled" ] || continue
+            name="$(basename "${compiled%.lua}")"
+            case "$name" in _layer_names|_layer_hints) continue ;; esac
+            [ -e "scripts/$name.fnl" ] || [ -e "scripts/$name.lua" ] || rm -f "$compiled"
+        done
+    fi
+
+    # Das alte Manifest gilt ab hier nicht mehr: Bricht der Lauf mitten im Übersetzen ab und wird die Änderung danach
+    # zurückgenommen, passte es sonst wieder zu den Quellen, und schon geschriebene Ausgaben des abgebrochenen Standes
+    # blieben liegen. Ohne Manifest übersetzt der nächste Lauf alles.
+    rm -f "$manifest"
+    # Erst die Schichten (ohne automatische Importe), dann die Liste ihrer Namen, dann Prüfskripte, Spielwiesen und
+    # Messskripte (test_, play_, bench_: mit automatischen Importen, brauchen die Liste).
+    for src in "${compile[@]}"; do
+        # Makro-Module laufen nur im Compiler und werden nicht selbst übersetzt.
+        case "$src" in *-macros.fnl) continue ;; esac
+        case "$(basename "$src")" in test_*|play_*|bench_*) auto+=("$src"); continue ;; esac
+        compile_fennel "build/scripts/$(basename "${src%.fnl}").lua" "$src" --add-macro-path "scripts/?.fnl"
+    done
+    # Reine Lua-Module (etwa die erzeugte scripts/engine_c.lua) werden unverändert übernommen, über eine Zwischendatei,
+    # damit ein Abbruch kein halbes Modul hinterlässt.
+    for src in "${lua_modules[@]}"; do
+        cp "$src" "build/scripts/.$(basename "$src").tmp" || exit 1
+        mv -f "build/scripts/.$(basename "$src").tmp" "build/scripts/$(basename "$src")"
+    done
+    # Liste der Namen der Standardschichten. Hat sie sich geändert, verlieren nur die Übersetzungen ihre Gültigkeit,
+    # die einen nun anders oder nicht mehr gelieferten Namen aufgelöst hatten (<Ausgabe>.imports); die Prüfung unten
+    # auf fehlende Ausgaben übersetzt sie neu.
+    layer_names_changed="$(luajit tools/layer_names.lua build/scripts build/scripts/_layer_names.lua)" || exit 1
+    if [ -n "$layer_names_changed" ]; then
+        find build/scripts -name '*.lua.imports' | lua tools/fennel_compile.lua \
+            --stale-imports build/scripts/_layer_names.lua > /dev/null || exit 1
+    fi
+    for src in scripts/test_*.fnl scripts/play_*.fnl scripts/bench_*.fnl; do
+        [ -e "$src" ] || continue
+        if [ ! -s "build/scripts/$(basename "${src%.fnl}").lua" ]; then
+            case " ${auto[*]} " in
+                *" $src "*) ;;
+                *) auto+=("$src") ;;
+            esac
+        fi
+    done
+    for src in "${auto[@]}"; do
+        compile_fennel "build/scripts/$(basename "${src%.fnl}").lua" "$src" --add-macro-path "scripts/?.fnl"
+    done
+    mv -f "$manifest_new" "$manifest"
+}
+
+# Die Skript-API aus ihrer Beschreibung erzeugen (src/script/script_api.f90, scripts/engine_c.lua; beide nicht
+# eingecheckt). Steht ein Name zweimal in api/script_api.txt, endet der Bau hier mit der Zeilennummer.
+python3 tools/gen_script_api.py > /dev/null || exit 1
+translate_fennel_scripts
+
 # Shader werden nur neu übersetzt, wenn sich eine Quelle geändert hat (dann alle: Ein geändertes Makro oder ein
 # eingebundener Shader-Teil betrifft auch Dateien, die selbst unverändert sind).
 newer_than() {
@@ -48,6 +253,7 @@ newer_than() {
     shift
     [ ! -e "$stamp" ] || [ -n "$(find "$@" -type f -newer "$stamp" -print -quit 2> /dev/null)" ]
 }
+
 
 mkdir -p build/shaders
 # Die Kachelseite des Tiefenfelds steht als eine Konstante in Fortran (src/scene/probe_depth.f90, DEPTH_SIDE), die
@@ -308,12 +514,10 @@ if newer_than build/shaders/.stamp shaders build.sh; then
 fi
 
 command="${FPM_COMMAND:-build}"
-# Die Skript-API aus ihrer Beschreibung erzeugen (src/script/script_api.f90, scripts/engine_c.lua; beide nicht
-# eingecheckt). Steht ein Name zweimal in api/script_api.txt, endet der Bau hier mit der Zeilennummer.
-python3 tools/gen_script_api.py > /dev/null || exit 1
+# -rdynamic exportiert die bind(C)-Prozeduren, damit die LuaJIT-FFI sie findet.
 fpm=(fpm)
 if [ "$command" = build ]; then
-    exec "${fpm[@]}" build --flag "$flags" "$@"
+    exec "${fpm[@]}" build --flag "$profile_flags" --link-flag "-rdynamic" "$@"
 fi
 # run und test: erst unter der Sperre bauen, dann die Sperre zurückgeben und starten.
 before=()
@@ -321,7 +525,7 @@ for argument in "$@"; do
     [ "$argument" != "--" ] || break
     before+=("$argument")
 done
-"${fpm[@]}" "$command" --flag "$flags" "${before[@]}" --runner true > /dev/null
+"${fpm[@]}" "$command" --flag "$profile_flags" --link-flag "-rdynamic" "${before[@]}" --runner true > /dev/null
 flock -u 8
 exec 8>&-
-exec "${fpm[@]}" "$command" --flag "$flags" "$@"
+exec "${fpm[@]}" "$command" --flag "$profile_flags" --link-flag "-rdynamic" "$@"

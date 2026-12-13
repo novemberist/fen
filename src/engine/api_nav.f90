@@ -10,7 +10,6 @@ module api_nav
     use :: nav_grid, only: MAX_LAYERS, TO_EAST, TO_SOUTH, nav_field
     use :: load_timing, only: load_scope, load_enter, LOAD_TIME_NAV
     use :: runtime_limits, only: limit_miss
-    use :: api_nav_decks, only: deck_path, path_held
     implicit none
     private
 
@@ -21,6 +20,7 @@ module api_nav
     public :: api_nav_door_set_locked, api_nav_door_locked
     public :: api_nav_door_open, api_nav_ladder, api_nav_ladder_remove, api_nav_follow, api_nav_version
     public :: api_nav_start, api_nav_advance, api_nav_progress, api_nav_cells, api_nav_closest_point
+    public :: api_nav_path_held, path_held
 
     ! Größer wird das Gitter nicht, gleich was verlangt wird.
     integer, parameter :: MAX_CELLS = 512
@@ -58,6 +58,8 @@ module api_nav
     ! rows Zeilen vor (erst count/height und begehbar, dann die Verbindungen). field_built: Es steht (danach folgen
     ! die Trennungen); build_rises: scan_rises ist gesetzt (steile Treppen).
     logical :: field_built = .false., build_rises = .false.
+    ! Ob die letzte Suche nur einen Teilweg lieferte (Puffergrenze; api_nav_path_held).
+    logical :: path_held = .false.
     ! Die Übernahme wartet einen Aufruf (eigene Portion): Der Aufruf, der den Abschluss beendet, soll nicht noch die
     ! Felder des alten Gitters freigeben. adopt_state ist der Rückgabewert des Auftrags (2 settle, 3 carry).
     logical :: adopt_pending = .false.
@@ -1204,14 +1206,7 @@ contains
         integer(c_int) :: points
 
         integer :: count
-        logical :: handled
 
-        ! Liegen Anfang oder Ziel auf einem Deck (api_nav_decks), sucht es dort; ohne Deck wie immer.
-        call deck_path([from_x, from_y, from_z], [to_x, to_y, to_z], count, handled)
-        if (handled) then
-            points = int(count, c_int)
-            return
-        end if
         call navigation%find_path([from_x, from_y, from_z], [to_x, to_y, to_z], nav_points, count, &
                                   doors=nav_doors, truncated=path_held)
         points = int(count, c_int)
@@ -1223,17 +1218,19 @@ contains
         integer(c_int) :: points
 
         integer :: count
-        logical :: handled
 
-        call deck_path([from_x, from_y, from_z], [to_x, to_y, to_z], count, handled, door_cost)
-        if (handled) then
-            points = int(count, c_int)
-            return
-        end if
         call navigation%find_path([from_x, from_y, from_z], [to_x, to_y, to_z], nav_points, count, &
                                   door_cost=max(door_cost, 0.0_c_float), doors=nav_doors, truncated=path_held)
         points = int(count, c_int)
     end function api_nav_path_doors
+
+    ! Ob die letzte Suche unterbrochen ist: Die Puffergrenze lässt einen Teilweg zurück. Ein NPC behält sein Ziel und
+    ! sucht am Ende des Teilwegs weiter.
+    function api_nav_path_held() result(held)
+        logical(c_bool) :: held
+
+        held = logical(path_held, c_bool)
+    end function api_nav_path_held
 
     ! Die Tür auf dem Weg zum Wegpunkt point der letzten Suche (ab 0), 0 für keine.
     function api_nav_path_door(point) result(door)
