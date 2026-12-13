@@ -1,0 +1,25 @@
+--- a/CORTAOMainPass.h
++++ b/CORTAOMainPass.h
+@@ -383,11 +383,22 @@
+ 
+ 	
+ 	//Setup a set of random variables used during the setup code
++#ifdef CORTAO_TILED_RANDOM
++	// Weiche der Fortran-Engine (cortao_main.comp setzt CORTAO_TILED_RANDOM; Patch: cortao_tiled_random.patch): Die Hülle liefert
++	// Drehung, Dither, Tangentendrehung und Spiegelung (Bit 0 von random.x) aus einem festen Muster statt aus
++	// dem Hash. Ohne die Angabe ist dieser Kern unverändert.
++	cortao_uint2 random;
++	cortao_float randomSampleRotation;
++	cortao_float offsetDither;
++	cortao_half randomTangentRotation;
++	cortao_tiledRandom(pixelCoords, random, randomSampleRotation, offsetDither, randomTangentRotation);
++#else
+ 	cortao_uint2 random = cortao_hash(cortao_seed(pixelCoords) + cortao_unpack16(params.randomSeed));
+ 
+ 	cortao_float randomSampleRotation = cortao_float(random.x) * (cortao_float(CORTAO_PI2) / cortao_float(0xFFFFFFFFu));
+ 	cortao_float offsetDither = cortao_float(random.y) * (1.0 / cortao_float(0xFFFFFFFFu));
+ 	cortao_half randomTangentRotation = cortao_half(cortao_float(random.x ^ random.y ^ params.randomSeed) * (cortao_float(CORTAO_PI2) / cortao_float(0xFFFFFFFFu)));
++#endif
+ 	cortao_float2 sampleRotation = cortao_float2(sin(randomSampleRotation), cos(randomSampleRotation));
+ 
+ 	

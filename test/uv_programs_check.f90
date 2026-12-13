@@ -237,8 +237,10 @@ program uv_programs_check
     code(:, 1) = [0, 0, 0, 0]
     call refuse(UV_STAGE_FRAGMENT, 1, 0, 0, 'unbekannte Operation')
     ! 23 und 25..57 sind Operationen der Materialprogramme; 32 bleibt dem Ausgabeschritt EMIT des spezialisierten Stroms
-    ! vorbehalten.
+    ! vorbehalten, 40 ist keine Operation.
     code(:, 1) = [UV_OP_EMIT, 0, 0, 0]
+    call refuse(UV_STAGE_FRAGMENT, 1, 0, 0, 'unbekannte Operation')
+    code(:, 1) = [40, 0, 0, 0]
     call refuse(UV_STAGE_FRAGMENT, 1, 0, 0, 'unbekannte Operation')
     ! 58 ist noise, 60 pattern (Angabe 0 abgewiesen), 61 uv-frame, 62 unbekannt.
     code(:, 1) = [58, 0, 0, 0]

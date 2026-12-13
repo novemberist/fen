@@ -1,0 +1,26 @@
+#version 450
+
+// Versuch für die Schnittstelle zu Compute-Shadern (Modultest), mit allem, was das Licht an Messpunkten braucht: eine
+// Textur mit drei Dimensionen wird beschrieben, eine andere mit Sampler gelesen, dazu ein Buffer nur zum Lesen und ein
+// Uniform-Block. Jede Stelle bekommt: Quelle mal Faktor aus dem Buffer plus Versatz aus dem Uniform-Block.
+layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
+
+layout(set = 0, binding = 0) uniform sampler3D source;
+layout(std430, set = 0, binding = 1) readonly buffer Factors {
+    vec4 value[];
+} factors;
+
+layout(set = 1, binding = 0, rgba32f) uniform writeonly image3D target;
+
+layout(set = 2, binding = 0) uniform Shift {
+    vec4 offset;
+} shift;
+
+void main() {
+    ivec3 at = ivec3(gl_GlobalInvocationID);
+    ivec3 extent = imageSize(target);
+    if (any(greaterThanEqual(at, extent))) return;
+    // Genau die Mitte der Stelle: So liefert auch ein weichzeichnender Sampler den Wert der Stelle selbst.
+    vec4 read = texture(source, (vec3(at) + 0.5) / vec3(extent));
+    imageStore(target, at, read * factors.value[at.z % 2] + shift.offset);
+}

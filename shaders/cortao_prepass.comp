@@ -1,0 +1,129 @@
+#version 460
+
+// CORTAO, Vorpass (Hülle um third_party/cortao/CORTAOPrepass.h): lineare Tiefe und gestauchte Normale im Raum der
+// Kamera als 32 Bit in bis zu sieben Mip-Stufen derselben Textur, in einem Lauf (je Stufe eine Bindung). Die Textur ist
+// R32_FLOAT und trägt die Bits von CORTAO unverändert (SDL3 GPU lässt R32_UINT nicht mit Sampler zu; das Muster ist
+// eine positive Tiefe mit anderen untersten Bits oder 0, nie NaN oder subnormal, und übersteht das Lesen). Dazu
+// schreibt er für den Himmel 1 ins Ergebnis der Verdeckung: Haupt- und Weichzeichner lassen ihn aus.
+
+#extension GL_EXT_control_flow_attributes : enable
+
+#define CORTAO_GLSL 1
+#define CORTAO_PERSPECTIVE_PROJECTION 1
+#include "third_party/cortao/CORTAOPrepass.h"
+#include "cortao_engine.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 0, binding = 0) uniform sampler2D depth_map;
+layout(set = 0, binding = 1) uniform sampler2D surface_map;
+
+// Stufen der gepackten Daten; was über mipCount liegt, ist eine Platzhalterbindung und wird nie beschrieben.
+layout(set = 1, binding = 0, r32f) uniform restrict writeonly image2D level0;
+layout(set = 1, binding = 1, r32f) uniform restrict writeonly image2D level1;
+layout(set = 1, binding = 2, r32f) uniform restrict writeonly image2D level2;
+layout(set = 1, binding = 3, r32f) uniform restrict writeonly image2D level3;
+layout(set = 1, binding = 4, r32f) uniform restrict writeonly image2D level4;
+layout(set = 1, binding = 5, r32f) uniform restrict writeonly image2D level5;
+layout(set = 1, binding = 6, r32f) uniform restrict writeonly image2D level6;
+layout(set = 1, binding = 7, r8) uniform restrict writeonly image2D result;
+
+layout(set = 2, binding = 0) uniform Prepass {
+    CORTAOPrepassParameters parameters;
+    EngineView view;
+} prepass;
+
+float depth_at(ivec2 at) {
+    return texelFetch(depth_map, at, 0).r;
+}
+
+cortao_float cortao_loadDepth(cortao_int2 pixelCoords) {
+    return engine_sky_depth(prepass.view, depth_at(pixelCoords));
+}
+
+// Tiefe eines Nachbarn in der Tiefe, wenn er zur selben Fläche gehört; sonst false. Ein Nachbar außerhalb des Bildes
+// (am Rand gibt es keinen), der Himmel und ein Sprung über die Grenze einer Fläche zählen nicht.
+bool neighbour_depth(ivec2 at, ivec2 size, float center, out float other) {
+    other = 0.0;
+    if (any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, size))) return false;
+    float raw = depth_at(at);
+    if (engine_sky_depth(prepass.view, raw) == 1.0) return false;
+    other = engine_linear_depth(prepass.view, raw);
+    return abs(other - center) <= 0.15 * center + 0.05;
+}
+
+// Normale aus den Nachbarn in der Tiefe (je Richtung der nähere), für Flächen ohne Eintrag in der Oberfläche
+// (unbeleuchtete Materialien schreiben dort 0). Fehlt eine Richtung (Bildrand, Sprung zur nächsten Fläche), kommt die
+// Normale aus der anderen und der Blickrichtung; fehlen beide, steht sie wie die Bildebene zur Kamera. So gibt es am
+// Rand keine entartete Normale aus einem fast verschwindenden Kreuzprodukt.
+vec3 normal_from_depth(ivec2 at) {
+    ivec2 size = textureSize(depth_map, 0);
+    vec2 pixel = 1.0 / vec2(size);
+    vec2 uv = (vec2(at) + 0.5) * pixel;
+    float z = engine_linear_depth(prepass.view, depth_at(at));
+    vec3 p = engine_view_position(prepass.view, uv, z);
+    float left, right, above, below;
+    bool have_left = neighbour_depth(at - ivec2(1, 0), size, z, left);
+    bool have_right = neighbour_depth(at + ivec2(1, 0), size, z, right);
+    bool have_above = neighbour_depth(at - ivec2(0, 1), size, z, above);
+    bool have_below = neighbour_depth(at + ivec2(0, 1), size, z, below);
+    bool have_x = have_left || have_right;
+    bool have_y = have_above || have_below;
+    // Waagrecht: der Nachbar mit dem kleineren Abstand, von links nach rechts; senkrecht: von oben nach unten.
+    vec3 along_x = vec3(0.0), along_y = vec3(0.0);
+    if (have_x) {
+        bool use_left = have_left && (!have_right || abs(left - z) < abs(right - z));
+        along_x = engine_view_position(prepass.view, uv + (use_left ? vec2(-pixel.x, 0.0) : vec2(pixel.x, 0.0)),
+                                       use_left ? left : right) - p;
+    }
+    if (have_y) {
+        bool use_above = have_above && (!have_below || abs(above - z) < abs(below - z));
+        along_y = engine_view_position(prepass.view, uv + (use_above ? vec2(0.0, -pixel.y) : vec2(0.0, pixel.y)),
+                                       use_above ? above : below) - p;
+    }
+    vec3 n;
+    if (have_x && have_y) {
+        n = cross(along_x, along_y);
+    } else if (have_x) {
+        n = cross(along_x, p);
+    } else if (have_y) {
+        n = cross(p, along_y);
+    } else {
+        return vec3(0.0, 0.0, 1.0);
+    }
+    float length_squared = dot(n, n);
+    if (!(length_squared > 1e-12)) return vec3(0.0, 0.0, 1.0);
+    n /= sqrt(length_squared);
+    // Eine Fläche aus der Tiefe ist immer die sichtbare Seite: Die Normale zeigt zur Kamera, also gegen den Blick von
+    // der Kamera zum Ort (p), dot(n, p) < 0 (wie engine_view_normal: z zur Kamera positiv).
+    return dot(n, p) < 0.0 ? n : -n;
+}
+
+cortao_float3 cortao_loadNormal(cortao_int2 pixelCoords) {
+    vec2 packed = texelFetch(surface_map, pixelCoords, 0).rg;
+    if (packed == vec2(0.0)) return engine_safe_normal(normal_from_depth(pixelCoords));
+    return engine_safe_normal(engine_view_normal(prepass.view, engine_unpack_normal(packed)));
+}
+
+void cortao_writePackedData(cortao_int2 pixelCoords, cortao_int mipLevel, cortao_uint data) {
+    vec4 value = vec4(uintBitsToFloat(data), 0.0, 0.0, 0.0);
+    switch (mipLevel) {
+    case 0: imageStore(level0, pixelCoords, value); break;
+    case 1: imageStore(level1, pixelCoords, value); break;
+    case 2: imageStore(level2, pixelCoords, value); break;
+    case 3: imageStore(level3, pixelCoords, value); break;
+    case 4: imageStore(level4, pixelCoords, value); break;
+    case 5: imageStore(level5, pixelCoords, value); break;
+    case 6: imageStore(level6, pixelCoords, value); break;
+    }
+}
+
+void main() {
+    uvec2 pixelCoords = gl_GlobalInvocationID.xy;
+    uvec2 resolution = cortao_getResolution(prepass.parameters.packedResolution);
+    if (pixelCoords.x < resolution.x && pixelCoords.y < resolution.y
+        && cortao_loadDepth(ivec2(pixelCoords)) == 1.0) {
+        imageStore(result, ivec2(pixelCoords), vec4(1.0));
+    }
+    cortao_prepass(pixelCoords, prepass.parameters);
+}

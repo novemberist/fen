@@ -1,0 +1,72 @@
+#version 460
+
+// Erster Durchgang des trennbaren Weichzeichners der Bildraumverdeckung (src/render/occlusion_cortao.f90): waagrecht
+// über das Fenster -8..+7, dasselbe Muster wie cortao_tiled_blur_v.comp senkrecht. Der Hauptdurchgang würfelt nicht,
+// sondern nimmt ein festes Muster mit Periode 8 in beiden Richtungen (cortao_tiledRandom in
+// cortao_main.comp); jedes Fenster von 16 Bildpunkten enthält jede Phase zweimal, das Muster hebt sich also auf, wo
+// das Fenster ganz zählt.
+// Beide Durchgänge zusammen mitteln über ein 16 × 16-Fenster, mit Grenzen: ein Nachbar zählt nicht, wenn er deutlich
+// vor oder hinter der Ebene des Bildpunkts liegt (0,02 + 0,005 · z) oder seine Normale um mehr als cos 0,8 abweicht.
+// Getrennt sind es 33 statt 514 Texturabgriffe je Bildpunkt.
+// Die Ebenenprüfung ist eine Gerade in der Tiefe des Nachbarn (Ort und Normale der Mitte stehen fest, die Blickrichtung
+// des Nachbarn ist je Spalte dieselbe), also ein Malnehmen je Nachbar statt eines Punktprodukts mit neu gerechnetem
+// Ort. Das Zwischenbild trägt Summe und Zahl in 32 Bit (R32_FLOAT) statt in vier Zahlen (4 statt 16 Byte je
+// Bildpunkt): Summe in Einheiten von 1/4096 (bis 16 · 4096 = 2^16), Zahl in fünf Bit; das Bitmuster liegt als
+// 1,0 + Nutzlast · 2^-23 in einer positiven, normalen Zahl und kommt beim Lesen unverändert zurück.
+
+#define CORTAO_GLSL 1
+#define CORTAO_PERSPECTIVE_PROJECTION 1
+#define CORTAO_16_BIT 0
+#include "third_party/cortao/CORTAOBase.h"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+// Gepackte Daten als R32_FLOAT mit den Bits von CORTAO (cortao_prepass.comp) und rohe Verdeckung.
+layout(set = 0, binding = 0) uniform sampler2D packed_data;
+layout(set = 0, binding = 1) uniform sampler2D raw;
+
+layout(set = 1, binding = 0, r32f) uniform restrict writeonly image2D lines;
+
+layout(set = 2, binding = 0) uniform TiledBlur {
+    vec4 lens;          // x, y: Tangens des halben Öffnungswinkels waagerecht und senkrecht
+} blur;
+
+// Unter diesem Kosinus zwischen den Normalen zählt ein Nachbar nicht. Die gepackte Normale hat fünf Bit je Richtung
+// mit Dither; dieselbe Ebene liegt sicher darüber.
+const float NORMAL_LIMIT = 0.8;
+// Summe in Einheiten von 1/4096 (die rohe Verdeckung ist 8 Bit, die Summe von 16 Werten also genau genug), Zahl in
+// fünf Bit darunter.
+const float SUM_UNITS = 4096.0;
+
+void main() {
+    ivec2 at = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = textureSize(packed_data, 0);
+    if (any(greaterThanEqual(at, size))) return;
+    uint center = floatBitsToUint(texelFetch(packed_data, at, 0).r);
+    float z = cortao_unpackDepth(center);
+    if (z == 0.0) return;
+    vec3 n = vec3(cortao_decodeNormal(center));
+    vec2 uv = (vec2(at) + 0.5) / vec2(size);
+    vec3 p = vec3(vec2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0) * blur.lens.xy * z, -z);
+    float limit = 0.02 + 0.005 * z;
+    // Ebene durch die Mitte: dot(q, n) - c ist der Abstand eines Nachbarn q von ihr. q = (ux · z', uy · z', -z'), also
+    // dot(q, n) = z' · (n.x · ux + n.y · uy - n.z); uy steht für die Zeile fest, ux wächst je Spalte um stride.
+    float c = dot(p, n);
+    float uy = (1.0 - uv.y * 2.0) * blur.lens.y;
+    float stride = 2.0 * blur.lens.x / float(size.x);
+    float ux = (uv.x * 2.0 - 1.0) * blur.lens.x - 8.0 * stride;
+    float sum = 0.0;
+    float count = 0.0;
+    for (int x = -8; x < 8; x++, ux += stride) {
+        ivec2 there = ivec2(at.x + x, at.y);
+        if (there.x < 0 || there.x >= size.x) continue;
+        uint other = floatBitsToUint(texelFetch(packed_data, there, 0).r);
+        float depth = cortao_unpackDepth(other);
+        if (depth == 0.0 || abs(depth * (n.x * ux + n.y * uy - n.z) - c) >= limit) continue;
+        if (dot(n, vec3(cortao_decodeNormal(other))) < NORMAL_LIMIT) continue;
+        sum += texelFetch(raw, there, 0).r;
+        count += 1.0;
+    }
+    uint packed_sum = uint(sum * SUM_UNITS + 0.5) * 32u + uint(count);
+    imageStore(lines, at, vec4(1.0 + float(packed_sum) * (1.0 / 8388608.0), 0.0, 0.0, 0.0));
+}

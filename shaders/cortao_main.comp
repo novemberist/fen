@@ -1,0 +1,115 @@
+#version 460
+
+// CORTAO, Hauptdurchgang (Hülle um third_party/cortao/CORTAOMainPass.h): je Bildpunkt die Verdeckung aus Kreisscheiben
+// der gepackten Tiefe, 8 Abtastungen je Bildpunkt, 16 Strahlen über die Nachschlagetabelle, ohne Bent Normals.
+// Ergebnis 1 frei, 0 ganz verdeckt, noch verrauscht (cortao_tiled_blur_h.comp und _v.comp glätten). Der Himmel bleibt
+// unbeschrieben.
+
+#extension GL_EXT_control_flow_attributes : enable
+#extension GL_EXT_shader_explicit_arithmetic_types : require
+
+#define CORTAO_GLSL 1
+#define CORTAO_PERSPECTIVE_PROJECTION 1
+#define CORTAO_16_BIT 0
+#define CORTAO_SAMPLE_COUNT 8
+#define CORTAO_RAY_COUNT 16
+#define CORTAO_OCCLUDER_LOOKUP_TABLE 1
+// Feste Zufallswerte aus einem 8 × 8-Muster statt aus dem Hash (Weiche in CORTAOMainPass.h). Ohne TAA bliebe der Hash
+// ein weißes Rauschen, das beim Schwenk unter der Geometrie durchwandert; das Muster hebt der gleich große
+// Weichzeichner (cortao_tiled_blur_h.comp, cortao_tiled_blur_v.comp) genau auf.
+#define CORTAO_TILED_RANDOM 1
+// Jedes 8 × 8-Feld enthält jeden der n = 64 Werte genau einmal. b ist der Bayer-Index (Nachbarn liegen weit
+// auseinander); Drehung der Spirale (b + 0,5)/n · 2π, Radius-Dither und Tangentendrehung nach den Gittern 19·b und
+// 27·b (mod n), damit die Werte nicht miteinander laufen; Spiegelung der Spirale nach dem höchsten Bit von 45·b + 7
+// (mod n), die Hälfte der Bildpunkte.
+const uint TILED_PERIOD = 8u;
+const uint TILED_BITS = 3u;
+const uint TILED_COUNT = TILED_PERIOD * TILED_PERIOD;
+
+uint tiled_bayer(uvec2 cell) {
+    uint v = 0u;
+    for (uint i = 0u; i < TILED_BITS; i++) {
+        uint x = (cell.x >> i) & 1u;
+        uint y = (cell.y >> i) & 1u;
+        v = (v << 2u) | ((x ^ y) << 1u) | y;
+    }
+    return v;
+}
+
+void cortao_tiledRandom(uvec2 pixelCoords, out uvec2 random, out float sampleRotation, out float offsetDither,
+                        out float tangentRotation) {
+    uint mask = TILED_COUNT - 1u;
+    uint b = tiled_bayer(pixelCoords & (TILED_PERIOD - 1u));
+    uint dither = (b * 19u + 3u) & mask;
+    uint turn = (b * 27u + 9u) & mask;
+    uint flip = ((b * 45u + 7u) & mask) / (TILED_COUNT / 2u);
+    float step = 1.0 / float(TILED_COUNT);
+    sampleRotation = (float(b) + 0.5) * step * 6.283185307179586;
+    offsetDither = (float(dither) + 0.5) * step;
+    tangentRotation = (float(turn) + 0.5) * step * 6.283185307179586;
+    random = uvec2(flip, 0u);
+}
+#include "third_party/cortao/CORTAOMainPass.h"
+#include "cortao_engine.glsl"
+
+layout(local_size_x = 16, local_size_y = 16) in;
+
+// Gepackte Daten mit Mips (R32_FLOAT mit den Bits von CORTAO, siehe cortao_prepass.comp; Sampler: nächster Nachbar
+// auch zwischen den Stufen, Kante; den Rand 0 bildet cortao_samplePackedData nach), Oberfläche und
+// Nachschlagetabelle (24 × 24 × 16, als R16_UNORM: SDL3 GPU lässt R16_UINT nicht mit Sampler zu; die Bytes sind
+// dieselben, zurückgerechnet wie im README von CORTAO für Shader Model 6.6). Die Tabelle liegt als 2D-Textur
+// 24 × 384 (die 16 Schichten untereinander, dieselbe Bytefolge): Eine 3D-Textur brächte in jedem Lauf mit Verdeckung
+// die Warnung der Prüfschicht zu 3D-Bildern; gelesen wird ohnehin der nächste Nachbar.
+layout(set = 0, binding = 0) uniform sampler2D packed_data;
+layout(set = 0, binding = 1) uniform sampler2D surface_map;
+layout(set = 0, binding = 2) uniform sampler2D occluder_table;
+
+layout(set = 1, binding = 0, r8) uniform restrict writeonly image2D raw;
+
+layout(set = 2, binding = 0) uniform MainPass {
+    CORTAOMainPassParameters parameters;
+    EngineView view;
+} main_pass;
+
+// SDL3 GPU kennt keinen Sampler mit Randfarbe: Außerhalb des Bildes liefert der Rand 0 („kein Verdecker“), wie
+// CLAMP_TO_BORDER mit Schwarz.
+cortao_uint cortao_samplePackedData(cortao_float2 texCoords, cortao_float mipmap) {
+    if (any(lessThan(texCoords, vec2(0.0))) || any(greaterThanEqual(texCoords, vec2(1.0)))) return 0u;
+    return floatBitsToUint(textureLod(packed_data, texCoords, mipmap).r);
+}
+
+cortao_half3 cortao_loadNormal(cortao_int2 pixelCoords) {
+    vec2 packed = texelFetch(surface_map, pixelCoords, 0).rg;
+    // Ohne Eintrag in der Oberfläche die Normale, die der Vorpass aus der Tiefe gewonnen und gepackt hat.
+    if (packed == vec2(0.0)) {
+        return engine_safe_normal(cortao_decodeNormal(floatBitsToUint(texelFetch(packed_data, pixelCoords, 0).r)));
+    }
+    return engine_safe_normal(engine_view_normal(main_pass.view, engine_unpack_normal(packed)));
+}
+
+// Nächster Nachbar wie ein 3D-Sampler mit Kante: Zelle floor(t · Größe), auf die Tabelle begrenzt.
+cortao_uint cortao_sampleOccluderLookupTable(cortao_float3 texCoords) {
+    ivec3 cell = clamp(ivec3(floor(texCoords * vec3(24.0, 24.0, 16.0))), ivec3(0), ivec3(23, 23, 15));
+    return uint(texelFetch(occluder_table, ivec2(cell.x, cell.y + 24 * cell.z), 0).r * 65535.0 + 0.5);
+}
+
+void cortao_writeResult(cortao_int2 pixelCoords, cortao_half occlusion, cortao_half3 bentNormal,
+                        cortao_half3x3 tangentSpaceTransform, cortao_uint rayBits) {
+    imageStore(raw, pixelCoords, vec4(occlusion, 0.0, 0.0, 0.0));
+}
+
+// Ordnet die Fäden einer Gruppe so, dass benachbarte Fäden benachbarte Bildpunkte rechnen (Morton-Folge). Die Referenz
+// (CORTAOMainPassOcclusionReference.glsl, v1.0.0) lässt den ersten Schritt & 0x5555 aus: Dann rechnen manche Fäden
+// denselben Bildpunkt und andere Bildpunkte bleiben unbeschrieben (schwarzes Muster mit Periode 16).
+uvec2 deinterleave(uint index) {
+    uvec2 p = (uvec2(index, index) >> uvec2(0, 1)) & 0x5555u;
+    p = (p ^ (p >> 1u)) & 0x3333u;
+    p = (p ^ (p >> 2u)) & 0x0f0fu;
+    p = (p ^ (p >> 4u)) & 0x00ffu;
+    return p;
+}
+
+void main() {
+    uvec2 pixelCoords = gl_WorkGroupID.xy * gl_WorkGroupSize.xy + deinterleave(gl_LocalInvocationIndex);
+    cortao_mainPass(pixelCoords, main_pass.parameters);
+}

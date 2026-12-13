@@ -1,0 +1,241 @@
+#version 450
+
+// Indirektes Licht zur Laufzeit, erster Kern: die Strahlen. Jede Recheneinheit verfolgt genau einen Strahl eines
+// Messpunkts, der in diesem Bild an der Reihe ist, durch die Voxel der festen Geometrie und legt ab, was er sieht:
+// bei einem Treffer die Farbe der Fläche im Licht der Sonne und im Licht, das der nächste Messpunkt im vorigen
+// Bild gemeldet hat, sonst den Himmel. Ein Strahl je Einheit, nicht ein Messpunkt: Die Karte rechnet viele kurze
+// Aufgaben nebeneinander schnell, aber eine lange nicht schneller als die CPU. Mit allen Strahlen eines
+// Messpunkts in einer Einheit dauerte jedes Bild knapp drei Millisekunden, gleich wie wenige Messpunkte rechneten.
+layout(local_size_x = 64) in;
+
+// Voxel: Normale und Art (0 leer, ein Hundertsiebenundzwanzigstel für eine Vorderseite, ab zwei für beide: 2 + Stufe
+// der Sonnensicht der Rückseite, 0 bis 125); Farbe und in a die Sonnensicht der Vorderseite (light_sun.f90).
+layout(set = 0, binding = 0) uniform sampler3D voxel_shape;
+layout(set = 0, binding = 1) uniform sampler3D voxel_color;
+// Licht der Messpunkte im vorigen Bild: sechs Richtungen als Blöcke entlang x; in der vierten Zahl, ob er steckt.
+layout(set = 0, binding = 2) uniform sampler3D light_before;
+
+// Je Strahl: was er sieht und, wenn er etwas trifft, der Weg dorthin plus eins (negativ: von hinten getroffen).
+layout(std430, set = 1, binding = 0) buffer Rays {
+    vec4 seen[];
+} rays;
+
+#include "relight.glsl"
+
+layout(std140, set = 2, binding = 1) uniform Lamps {
+    ivec4 count;
+    vec4 data[256];
+} lamps;
+
+const int MAX_STEPS = 96;
+
+// Strahl durch die Voxel, wie trace in light_field.f90. Das Voxel, in dem er beginnt, zählt nicht.
+bool trace(vec3 origin, vec3 direction, out float distance, out vec3 normal, out vec3 color, out bool from_behind) {
+    distance = 0.0;
+    normal = vec3(0.0);
+    color = vec3(0.0);
+    from_behind = false;
+    vec3 place = (origin - u.voxel_origin.xyz) / u.voxel_origin.w;
+    ivec3 cell = ivec3(floor(place));
+    ivec3 counts = u.voxel_counts.xyz;
+    if (any(lessThan(cell, ivec3(0))) || any(greaterThanEqual(cell, counts))) return false;
+    ivec3 way = ivec3(0);
+    vec3 stride = vec3(NEVER);
+    vec3 next = vec3(NEVER);
+    for (int axis = 0; axis < 3; axis++) {
+        if (abs(direction[axis]) < 1.0e-8) continue;
+        way[axis] = direction[axis] > 0.0 ? 1 : -1;
+        stride[axis] = 1.0 / abs(direction[axis]);
+        next[axis] = (float(cell[axis] + (way[axis] > 0 ? 1 : 0)) - place[axis]) / direction[axis];
+    }
+    for (int step = 0; step < MAX_STEPS; step++) {
+        int axis = 0;
+        if (next.y < next[axis]) axis = 1;
+        if (next.z < next[axis]) axis = 2;
+        distance = next[axis];
+        next[axis] += stride[axis];
+        cell[axis] += way[axis];
+        if (cell[axis] < 0 || cell[axis] >= counts[axis]) return false;
+        vec4 shape = texelFetch(voxel_shape, cell, 0);
+        if (shape.w < 0.004) continue;
+        normal = shape.xyz;
+        if (dot(normal, direction) > 0.0) {
+            from_behind = shape.w < 0.012;
+            normal = -normal;
+        }
+        distance *= u.voxel_origin.w;
+        color = texelFetch(voxel_color, cell, 0).rgb;
+        return true;
+    }
+    return false;
+}
+
+// Strahl für das Licht, wie trace_light in light_field.f90: Die Rückseite eines einseitigen Voxels hält ihn nicht auf;
+// first_distance und first_behind melden trotzdem den ersten Treffer (für „steckt“), sun die Sonnensicht der Seite.
+bool trace_light(vec3 origin, vec3 direction, out bool first, out float first_distance, out bool first_behind,
+                 out float distance, out vec3 normal, out vec3 color, out float sun) {
+    first = false;
+    first_distance = 0.0;
+    first_behind = false;
+    distance = 0.0;
+    normal = vec3(0.0);
+    color = vec3(0.0);
+    sun = 0.0;
+    vec3 place = (origin - u.voxel_origin.xyz) / u.voxel_origin.w;
+    ivec3 cell = ivec3(floor(place));
+    ivec3 counts = u.voxel_counts.xyz;
+    if (any(lessThan(cell, ivec3(0))) || any(greaterThanEqual(cell, counts))) return false;
+    ivec3 way = ivec3(0);
+    vec3 stride = vec3(NEVER);
+    vec3 next = vec3(NEVER);
+    for (int axis = 0; axis < 3; axis++) {
+        if (abs(direction[axis]) < 1.0e-8) continue;
+        way[axis] = direction[axis] > 0.0 ? 1 : -1;
+        stride[axis] = 1.0 / abs(direction[axis]);
+        next[axis] = (float(cell[axis] + (way[axis] > 0 ? 1 : 0)) - place[axis]) / direction[axis];
+    }
+    for (int step = 0; step < MAX_STEPS; step++) {
+        int axis = 0;
+        if (next.y < next[axis]) axis = 1;
+        if (next.z < next[axis]) axis = 2;
+        float along = next[axis];
+        next[axis] += stride[axis];
+        cell[axis] += way[axis];
+        if (cell[axis] < 0 || cell[axis] >= counts[axis]) return false;
+        vec4 shape = texelFetch(voxel_shape, cell, 0);
+        if (shape.w < 0.004) continue;
+        normal = shape.xyz;
+        bool behind = dot(normal, direction) > 0.0;
+        bool one_sided = shape.w < 0.012;
+        if (!first) {
+            first = true;
+            first_distance = along * u.voxel_origin.w;
+            first_behind = behind && one_sided;
+        }
+        if (behind && one_sided) continue;
+        distance = along * u.voxel_origin.w;
+        vec4 surface = texelFetch(voxel_color, cell, 0);
+        color = surface.rgb;
+        if (behind) {
+            normal = -normal;
+            sun = float(int(round(shape.w * 127.0)) - 2) / 125.0;
+        } else {
+            sun = surface.a;
+        }
+        return true;
+    }
+    return false;
+}
+
+#ifdef ATMOSPHERE
+layout(std430,set=0,binding=3) readonly buffer WorldSky { vec4 radiance[512]; } world_sky;
+#define WORLD_TABLE world_sky.radiance
+#include "sky_supply.glsl"
+#endif
+
+// Licht des Himmels aus Richtung d, wie sky_radiance in light_field.f90.
+vec3 sky_radiance(vec3 d) {
+#ifdef ATMOSPHERE
+    return world_radiance(d);
+#endif
+    if (u.sun_direction.w < 0.5) return u.ambient.rgb;
+    if (d.y >= 0.0) return u.horizon.rgb + (u.zenith.rgb - u.horizon.rgb) * pow(d.y, 0.45);
+    float t = clamp(-d.y / 0.12, 0.0, 1.0);
+    t = t * t * (3.0 - 2.0 * t);
+    return u.horizon.rgb + (u.ground.rgb - u.horizon.rgb) * t;
+}
+
+vec4 before(int face, ivec3 probe) {
+    return texelFetch(light_before, ivec3(face * u.probe_counts.x + probe.x, probe.y, probe.z), 0);
+}
+
+void main() {
+    int thread = int(gl_GlobalInvocationID.x);
+    int entry = thread / RAYS;
+    if (entry >= u.near_span.w + u.far_turn.y) return;
+    ivec3 here = probe_at(entry);
+    if (!sends_rays(here, before(0, here).a > 0.5)) return;
+
+    vec3 place = u.probe_origin.xyz + u.probe_spacing.xyz * vec3(here);
+    vec3 direction = ray_direction(probe_number(here), thread % RAYS);
+    float distance, first_distance, sun;
+    vec3 normal, color;
+    bool first, first_behind;
+    bool hit = trace_light(place, direction, first, first_distance, first_behind, distance, normal, color, sun);
+    // Für „steckt“ zählt der erste Treffer (w: Weg plus eins, negativ von hinten), für das Licht der, den der Strahl sieht.
+    float mark = first ? (first_behind ? -(first_distance + 1.0) : first_distance + 1.0) : 0.0;
+    if (!hit) {
+        rays.seen[thread] = vec4(sky_radiance(direction), mark);
+        return;
+    }
+    // Die getroffene Fläche: Sonnenlicht nach der Sonnensicht ihres Voxels (Kosinus und Schatten, gegen die Dreiecke
+    // gerechnet) und das Licht, das der nächste Messpunkt vor ihr im vorigen Bild gemeldet hat.
+    vec3 at = place + direction * distance + normal * (0.75 * u.voxel_origin.w);
+    vec3 arriving = vec3(0.0);
+    if (u.ambient.w > 0.5) {
+        arriving = u.sun_color.rgb * sun;
+    } else {
+        // Noch kein ganzer Satz Sonnensicht (Anfang): Schattenstrahl durch die Voxel.
+        float weight = dot(normal, u.sun_direction.xyz);
+        if (weight > 0.0) {
+            float shade_distance;
+            vec3 shade_normal, shade_color;
+            bool shade_behind;
+            if (!trace(at, u.sun_direction.xyz, shade_distance, shade_normal, shade_color, shade_behind))
+                arriving = u.sun_color.rgb * weight;
+        }
+    }
+    for (int lamp = 0; lamp < lamps.count.x; lamp++) {
+        vec4 position = lamps.data[4 * lamp];
+        vec4 tint = lamps.data[4 * lamp + 1];
+        vec4 cone = lamps.data[4 * lamp + 2];
+        // Kennzeichen wie in lamps.glsl: Bit 1 Einfallswinkel aus, Bit 2 Abfallkurve smooth, Bit 8 Röhre.
+        int flags = int(lamps.data[4 * lamp + 3].x + 0.5);
+        vec3 start = position.xyz;
+        vec3 delta = start - at;
+        if ((flags & 8) != 0) {
+            // Röhre: Der nächste Punkt der Strecke; ihr Ende steht in den freien Plätzen der vierten Gruppe.
+            vec3 span = lamps.data[4 * lamp + 3].yzw - start;
+            float length_squared = dot(span, span);
+            if (length_squared > 1e-12) {
+                float along = clamp(dot(at - start, span) / length_squared, 0.0, 1.0);
+                delta = start + span * along - at;
+            }
+        }
+        float squared = dot(delta, delta);
+        if (position.w <= 0.0 || squared >= position.w * position.w || squared < 1e-12) continue;
+        float length = sqrt(squared);
+        vec3 toward = delta / length;
+        float facing = dot(normal, toward);
+        if ((flags & 1) != 0) facing = 1.0;
+        else if (facing <= 0.0) continue;
+        float attenuation;
+        if ((flags & 2) != 0) {
+            // 1 - 3s² + 2s³ mit s = Abstand/Reichweite (keine UE1-Rundung).
+            float q = squared / (position.w * position.w);
+            attenuation = 1.0 - q * (3.0 - 2.0 * sqrt(q));
+        } else {
+            float window = clamp(1.0 - pow(squared / (position.w * position.w), 2.0), 0.0, 1.0);
+            attenuation = window * window / (1.0 + squared);
+        }
+        if (cone.w > 0.0) {
+            float inside = clamp((dot(-toward, cone.xyz) - cone.w) / max(tint.w - cone.w, 1e-3), 0.0, 1.0);
+            attenuation *= inside * inside;
+        }
+        if (attenuation <= 0.0) continue;
+        float shade_distance;
+        vec3 shade_normal, shade_color;
+        bool shade_behind;
+        if (trace(at, toward, shade_distance, shade_normal, shade_color, shade_behind)) {
+            if (shade_distance < length) continue;
+        }
+        arriving += tint.rgb * (attenuation * facing);
+    }
+    ivec3 close = ivec3(floor((at + normal * (0.5 * u.probe_spacing.w) - u.probe_origin.xyz) / u.probe_spacing.xyz + 0.5));
+    close = clamp(close, ivec3(0), u.probe_counts.xyz - 1);
+    for (int axis = 0; axis < 3; axis++) {
+        int face = 2 * axis + (normal[axis] >= 0.0 ? 0 : 1);
+        arriving += normal[axis] * normal[axis] * before(face, close).rgb;
+    }
+    rays.seen[thread] = vec4(color * arriving, mark);
+}

@@ -1,0 +1,77 @@
+#version 460
+
+// Zweiter Durchgang des trennbaren Weichzeichners der Bildraumverdeckung (src/render/occlusion_cortao.f90):
+// senkrecht über das Fenster -8..+7. Der erste Durchgang (cortao_tiled_blur_h.comp) hat je Zeile Summe und Zahl der
+// gezählten Bildpunkte abgelegt; hier werden 16 Zeilen summiert und einmal geteilt, mit derselben Kantenprüfung
+// (Ebene 0,02 + 0,005 · z, Normale cos 0,8) wie dort. Zusammen ergibt das das gewichtete Mittel eines 16 × 16-Fensters.
+// Zwischen 40 und 60 Einheiten Abstand wird die Verdeckung ausgeblendet.
+// Den Himmel (Tiefe 0) hat der Vorpass im Ergebnis schon auf 1 gesetzt; er wird hier nicht beschrieben.
+
+#define CORTAO_GLSL 1
+#define CORTAO_PERSPECTIVE_PROJECTION 1
+#define CORTAO_16_BIT 0
+#include "third_party/cortao/CORTAOBase.h"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+// Gepackte Daten (cortao_prepass.comp), je Zeile Summe und Zahl aus cortao_tiled_blur_h.comp (R32_FLOAT) und die rohe
+// Verdeckung (Rückfall, wenn keine Zeile zählt).
+layout(set = 0, binding = 0) uniform sampler2D packed_data;
+layout(set = 0, binding = 1) uniform sampler2D lines;
+layout(set = 0, binding = 2) uniform sampler2D raw;
+
+layout(set = 1, binding = 0, r8) uniform restrict writeonly image2D result;
+
+layout(set = 2, binding = 0) uniform TiledBlur {
+    vec4 lens;          // x, y: Tangens des halben Öffnungswinkels waagerecht und senkrecht
+} blur;
+
+// Unter diesem Kosinus zwischen den Normalen zählt ein Nachbar nicht (wie im ersten Durchgang).
+const float NORMAL_LIMIT = 0.8;
+// Summe in Einheiten von 1/4096, Zahl in fünf Bit darunter (wie im ersten Durchgang).
+const float SUM_UNITS = 4096.0;
+// Ab hier wird die Wirkung ausgeblendet (Abstand entlang der Blickachse in Einheiten der Welt): In der Ferne wird der
+// Radius kleiner als wenige Bildpunkte und die Tiefe grob; ohne zeitliche Glättung flimmerte das in der Bewegung.
+// Jenseits FADE_END steht 1.
+const float FADE_START = 40.0;
+const float FADE_END = 60.0;
+
+void main() {
+    ivec2 at = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = textureSize(packed_data, 0);
+    if (any(greaterThanEqual(at, size))) return;
+    uint center = floatBitsToUint(texelFetch(packed_data, at, 0).r);
+    float z = cortao_unpackDepth(center);
+    if (z == 0.0) return;
+    if (z >= FADE_END) {
+        imageStore(result, at, vec4(1.0));
+        return;
+    }
+    vec3 n = vec3(cortao_decodeNormal(center));
+    vec2 uv = (vec2(at) + 0.5) / vec2(size);
+    vec3 p = vec3(vec2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0) * blur.lens.xy * z, -z);
+    float limit = 0.02 + 0.005 * z;
+    // Ebene durch die Mitte, wie im ersten Durchgang: dot(q, n) = z' · (n.x · ux + n.y · uy - n.z), ux steht für die
+    // Spalte fest, uy fällt je Zeile um stride.
+    float c = dot(p, n);
+    float ux = (uv.x * 2.0 - 1.0) * blur.lens.x;
+    float stride = 2.0 * blur.lens.y / float(size.y);
+    float uy = (1.0 - uv.y * 2.0) * blur.lens.y + 8.0 * stride;
+    float sum = 0.0;
+    float count = 0.0;
+    for (int y = -8; y < 8; y++, uy -= stride) {
+        ivec2 there = ivec2(at.x, at.y + y);
+        if (there.y < 0 || there.y >= size.y) continue;
+        uint other = floatBitsToUint(texelFetch(packed_data, there, 0).r);
+        float depth = cortao_unpackDepth(other);
+        if (depth == 0.0 || abs(depth * (n.x * ux + n.y * uy - n.z) - c) >= limit) continue;
+        if (dot(n, vec3(cortao_decodeNormal(other))) < NORMAL_LIMIT) continue;
+        uint packed_sum = uint((texelFetch(lines, there, 0).r - 1.0) * 8388608.0 + 0.5);
+        sum += float(packed_sum >> 5u);
+        count += float(packed_sum & 31u);
+    }
+    // count zählt die Bildpunkte, sum trägt 1/4096 je Einheit.
+    float value = count > 0.0 ? sum / (SUM_UNITS * count) : texelFetch(raw, at, 0).r;
+    value = mix(value, 1.0, smoothstep(FADE_START, FADE_END, z));
+    imageStore(result, at, vec4(value, 0.0, 0.0, 0.0));
+}

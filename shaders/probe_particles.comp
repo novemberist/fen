@@ -1,0 +1,31 @@
+#version 450
+
+// Versuch zu Compute-Shadern (Modultest): derselbe Schritt wie move_kernel in src/scene/effects.f90, für jedes Partikel
+// acht Zahlen (Ort, Alter, Geschwindigkeit, Lebensdauer). SDL3 GPU erwartet bei SPIR-V Speicher-Buffer zum Lesen und
+// Schreiben in Satz 1 und Uniform-Buffer in Satz 2.
+layout(local_size_x = 256) in;
+
+layout(std430, set = 1, binding = 0) buffer Particles {
+    vec4 value[];
+} particles;
+
+layout(set = 2, binding = 0) uniform Step {
+    vec4 air;           // Geschwindigkeit der Luft; w: Zeitschritt
+    vec4 forces;        // x Schwerkraft, y Bremsen je Sekunde
+} step;
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (2u * i + 1u >= uint(particles.value.length())) return;
+    vec4 place = particles.value[2u * i];
+    vec4 motion = particles.value[2u * i + 1u];
+    float dt = step.air.w;
+    float slow = max(0.0, 1.0 - step.forces.y * dt);
+    motion.x = step.air.x + (motion.x - step.air.x) * slow;
+    motion.y = (motion.y - 9.81 * step.forces.x * dt) * slow;
+    motion.z = step.air.z + (motion.z - step.air.z) * slow;
+    place.xyz += motion.xyz * dt;
+    place.w += dt;
+    particles.value[2u * i] = place;
+    particles.value[2u * i + 1u] = motion;
+}

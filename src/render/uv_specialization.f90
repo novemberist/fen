@@ -39,7 +39,7 @@ module uv_specialization
     ! Lichtstrom). Der Puffer der Werte hat immer diese Länge (alle Aufrufer); patchen nur uv_special_length(family).
     integer, parameter, public :: UV_SPECIAL_VALUES = 4 * MAX_UV_PROC_STEPS + 7
     ! Familie der Fragmentshader, die specialize_uv_programs einmal bestimmt und die die Pipelinekette ausdrücklich
-    ! weiterreicht (pipelines.f90: create_pipeline, pipeline_recipe, clip_twin, field_twin; renderer_uv_special.f90):
+    ! weiterreicht (pipelines.f90: create_pipeline, create_shadow_pipeline; renderer_uv_special.f90):
     ! spec (64 Schritte), lit (64 Schritte und Lichtstrom), proc (128 Schritte) und short (48 Plätze, acht schwere).
     ! Aus den Werten wird sie nie abgeleitet (Index 359 ist in proc der 90. Schritt).
     integer, parameter, public :: UV_FAMILY_NONE = 0, UV_FAMILY_SPEC = 1, UV_FAMILY_LIT = 2, UV_FAMILY_PROC = 3

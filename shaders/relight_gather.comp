@@ -1,0 +1,99 @@
+#version 450
+
+// Indirektes Licht zur Laufzeit, zweiter Kern: sammelt je Messpunkt, was seine Strahlen gesehen haben
+// (relight_rays.comp), zum Licht aus sechs Richtungen. Er läuft über alle Messpunkte: Wer in diesem Bild nicht an
+// der Reihe war, gibt seinen Wert weiter. Gelesen wird nur der Stand des vorigen Bildes, geschrieben in eine
+// zweite Textur; so hängt nichts von der Reihenfolge ab, in der die Karte rechnet. Zuletzt gleitet das Gezeigte
+// (die Textur, die mesh.frag liest) ein Stück auf den Wert zu.
+// Anders als in relight_probes rechnet ein Messpunkt alle seine Strahlensätze im selben Bild; es gibt deshalb keine
+// Sätze zu merken und zu mitteln, und ob er steckt, entscheidet sich sofort.
+layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
+
+layout(set = 0, binding = 0) uniform sampler3D light_before;
+layout(std430, set = 0, binding = 1) readonly buffer Rays {
+    vec4 seen[];
+} rays;
+
+layout(set = 1, binding = 0, rgba32f) uniform writeonly image3D light_after;
+layout(set = 1, binding = 1, rgba16f) uniform image3D shown;
+
+#include "relight.glsl"
+
+const vec3 AXES[6] = vec3[6](vec3(1, 0, 0), vec3(-1, 0, 0), vec3(0, 1, 0), vec3(0, -1, 0), vec3(0, 0, 1), vec3(0, 0, -1));
+const ivec3 STEPS[6] = ivec3[6](ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 1, 0), ivec3(0, -1, 0), ivec3(0, 0, 1),
+                                ivec3(0, 0, -1));
+
+vec4 before(int face, ivec3 probe) {
+    return texelFetch(light_before, ivec3(face * u.probe_counts.x + probe.x, probe.y, probe.z), 0);
+}
+
+void main() {
+    ivec3 here = ivec3(gl_GlobalInvocationID);
+    ivec3 counts = u.probe_counts.xyz;
+    if (any(greaterThanEqual(here, counts))) return;
+
+    vec3 light[6];
+    for (int face = 0; face < 6; face++) light[face] = before(face, here).rgb;
+    bool buried = before(0, here).a > 0.5;
+
+    int entry = entry_of(here);
+    if (entry >= 0 && sends_rays(here, buried)) {
+        int number = probe_number(here);
+        vec3 gathered[6] = vec3[6](vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
+        int votes = 0;
+        for (int set = 0; set < RAY_SETS; set++) {
+            float nearest_front = NEVER;
+            float nearest_behind = NEVER;
+            for (int ray = set * RAYS_PER_SET; ray < (set + 1) * RAYS_PER_SET; ray++) {
+                vec4 seen = rays.seen[entry * RAYS + ray];
+                if (seen.w > 0.0) nearest_front = min(nearest_front, seen.w);
+                if (seen.w < 0.0) nearest_behind = min(nearest_behind, -seen.w);
+                vec3 direction = ray_direction(number, ray);
+                for (int face = 0; face < 6; face++) {
+                    gathered[face] += seen.rgb * max(dot(direction, AXES[face]), 0.0);
+                }
+            }
+            if (nearest_behind < nearest_front) votes++;
+        }
+        // Gleichmäßig über die Kugel verteilte Strahlen: Der Mittelwert mit dem Kosinus zur Achse, mal vier, ist
+        // das Licht, das eine Fläche mit dieser Normale erreicht.
+        for (int face = 0; face < 6; face++) light[face] = gathered[face] * (4.0 / float(RAYS));
+        // Ein Messpunkt steckt, wenn von mindestens der Hälfte seiner Sätze aus die nächste Fläche eine Rückseite ist.
+        buried = 2 * votes >= RAY_SETS;
+    }
+
+    // Wer steckt, nimmt den Mittelwert seiner freien Nachbarn; ohne freien Nachbarn bleibt es beim bisherigen Wert.
+    if (buried) {
+        vec3 filled[6] = vec3[6](vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
+        int free_neighbours = 0;
+        for (int side = 0; side < 6; side++) {
+            ivec3 other = here + STEPS[side];
+            if (any(lessThan(other, ivec3(0))) || any(greaterThanEqual(other, counts))) continue;
+            if (before(0, other).a > 0.5) continue;
+            for (int face = 0; face < 6; face++) filled[face] += before(face, other).rgb;
+            free_neighbours++;
+        }
+        for (int face = 0; face < 6; face++) {
+            light[face] = free_neighbours > 0 ? filled[face] / float(free_neighbours) : before(face, here).rgb;
+        }
+    }
+
+    for (int face = 0; face < 6; face++) {
+        ivec3 texel = ivec3(face * counts.x + here.x, here.y, here.z);
+        imageStore(light_after, texel, vec4(light[face], buried ? 1.0 : 0.0));
+        vec4 visible = imageLoad(shown, texel);
+#ifdef ATMOSPHERE
+        vec3 eased;
+        if(u.sun_color.w>0.5) {
+            // Geometrisches Gleiten mit verschobenem Nullpunkt: Schwarz bleibt exakt schwarz.
+            eased=exp(mix(log(max(visible.rgb,vec3(0))+vec3(1e-6)),log(max(light[face],vec3(0))+vec3(1e-6)),u.probe_origin.w))-vec3(1e-6);
+        } else {
+            eased=visible.rgb+u.probe_origin.w*(light[face]-visible.rgb);
+        }
+        eased=max(vec3(0),eased);
+        imageStore(shown,texel,vec4(eased,1));
+#else
+        imageStore(shown, texel, vec4(visible.rgb + u.probe_origin.w * (light[face] - visible.rgb), 1.0));
+#endif
+    }
+}

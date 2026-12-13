@@ -5,8 +5,7 @@
 ! Abhängigkeitskarte ab (uv_program_maps.f90). Materialprogramme haben bis zu vier Ausgänge je Programm (uv, albedo,
 ! emission, final, diffuse, vertex), die Stufe Licht, die Operationen 23 und 25..38 und Fehlerergebnisse je Ausgang
 ! (Orakel und Prüfer); Farbprogramme wirken im Bild, der Kopf eines Materialprogramms im GPU-Vorrat trägt sein
-! Ausgangswort (uv_output_word). Operation 40 (byte_quantize) quantisiert Float32-Richtungen über das niedrigste Byte
-! ihrer Bits zu byte/255. Operation 41 (dyn k) liest einen zusätzlichen, je Entity und Materialteil zur Laufzeit
+! Ausgangswort (uv_output_word). Operation 41 (dyn k) liest einen zusätzlichen, je Entity und Materialteil zur Laufzeit
 ! gesetzten Vierer (drei Projektorspalten, Vorgabe null); die vier Parameter einer Materialregel bleiben unverändert.
 ! Operation 44 (scene_depth) liest die Tiefenkopie des Bildes an einer Bildschirm-UV, 45 (clip) die homogene
 ! Bildschirmlage des Bildpunkts und 46 (projection) die Größen der Projektion.
@@ -74,8 +73,6 @@ module uv_programs
         UV_OP_TO_LINEAR = 28, UV_OP_CUBE = 29, UV_OP_MAP = 30, UV_OP_PARAM = 31, UV_OP_EMIT = 32, &
         UV_OP_BASE_COLOR = 33, UV_OP_SHADING_NORMAL = 34, UV_OP_LIGHT = 35, UV_OP_ATTRIBUTE = 36, UV_OP_MODEL = 37, &
         UV_OP_SELECT = 38, UV_OP_SKIN_DIRECTION = 39
-    ! Bytequantisierung einer aktuellen Richtung; drei Quellen (Wert, Skalierung, Bias) wie select.
-    integer, parameter, public :: UV_OP_BYTE_QUANTIZE = 40
     ! Zusätzlicher, je Entity und Materialteil gesetzter Materialvierer k (0..2, UV_DYNAMICS); keine
     ! Quelle, keine Angabe außer dem Platz. In allen Stufen, nur über eine Materialregel.
     integer, parameter, public :: UV_OP_DYN = 41
@@ -114,14 +111,15 @@ module uv_programs
     ! Normale; Rahmen aus den Ableitungen des Bildpunkts wie die Ableitungsbasis der Engine), nur im Fragment, nur über
     ! eine Materialregel, Stufe 2. Ohne Nachbarn (Orakel, Prüfkern) die normierte Normale.
     integer, parameter, public :: UV_OP_UV_FRAME = 61
-    integer, parameter :: LAST_OP = 61, RESERVED_OP = UV_OP_EMIT
+    ! 40 ist keine Operation; ein Programm damit scheitert wie mit 32.
+    integer, parameter :: LAST_OP = 61, RESERVED_OPS(2) = [UV_OP_EMIT, 40]
     ! Angabe der Rampe: Bits 0–16 der Konstantenverweis (im Interpreter der erste Vierer im Programm, spezialisiert
     ! Auswahl · 256 + Vierer wie bei const), 17–20 die Punktzahl 2..8, 21–22 der Übergang (UV_RAMP_LINEAR, _CONSTANT,
     ! _EASE), 23 HSV; darüber nichts.
     integer, parameter, public :: UV_RAMP_AT_MASK = 131071, UV_RAMP_LINEAR = 0, UV_RAMP_CONSTANT = 1, UV_RAMP_EASE = 2
     ! Zahl der Quellregister je Operation; die Felder dahinter müssen null sein.
     integer, parameter :: ARITY(LAST_OP) = [0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 4, 1, 0, 1, 1, 2, 2, 2, &
-                                            2, 2, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 3, 0, 3, 0, 1, 2, 1, 0, 0, 0, 0, 0, &
+                                            2, 2, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 3, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, &
                                             2, 1, 1, 1, 2, 0, 0, 0, 1, 1, 1, 3]
     ! Stufen je Operation als Bits (1 Fragment, 2 Eckpunkt, 4 Licht).
     integer, parameter :: IN_FRAGMENT = 1, IN_VERTEX = 2, IN_LIGHT = 4, IN_ALL = 7, IN_PIXEL = IN_FRAGMENT + IN_LIGHT
@@ -129,7 +127,7 @@ module uv_programs
         IN_ALL, IN_ALL, IN_ALL, IN_ALL, IN_ALL, IN_ALL, IN_ALL, IN_ALL, IN_ALL, IN_ALL, IN_ALL, &
         IN_PIXEL, IN_ALL, IN_PIXEL, IN_ALL, IN_ALL, IN_ALL, IN_ALL, IN_ALL, IN_ALL, IN_ALL, &
         IN_PIXEL, IN_PIXEL, IN_PIXEL, IN_ALL, 0, IN_FRAGMENT, IN_PIXEL, IN_LIGHT, IN_ALL, IN_VERTEX, IN_ALL, IN_VERTEX, &
-        IN_ALL, IN_ALL, IN_PIXEL, IN_PIXEL, IN_FRAGMENT, IN_FRAGMENT, IN_FRAGMENT, IN_ALL, IN_ALL, IN_ALL, &
+        0, IN_ALL, IN_PIXEL, IN_PIXEL, IN_FRAGMENT, IN_FRAGMENT, IN_FRAGMENT, IN_ALL, IN_ALL, IN_ALL, &
         IN_ALL, IN_ALL, IN_ALL, IN_ALL, IN_ALL, IN_ALL, IN_FRAGMENT, IN_FRAGMENT, IN_FRAGMENT, IN_FRAGMENT, IN_FRAGMENT, &
         IN_FRAGMENT]
     ! Eingaben eines Programms als Bits (uv_program%inputs); die Uhren stehen getrennt in uv_program%clocks.
@@ -164,10 +162,6 @@ module uv_programs
     ! Ort im Raum des Modells, Ort und Normale in der Welt (object, world, world-normal).
     integer, parameter, public :: UV_READS_OBJECT = 268435456, UV_READS_WORLD = 536870912, &
         UV_READS_WORLD_NORMAL = 1073741824
-    ! Float32-Faktor für das niedrigste Byte als Zahl: der gerundete Kehrwert 1/255 (0x3B808081). Die Division
-    ! durch 255 sichert Vulkan nicht zu (bis 2,5 ULP, auf dem Prüfgerät eine Stufe daneben); eine Float32-
-    ! Multiplikation ist auf GPU und CPU gleich gerundet. Ergebnis ist damit Float32(byte · Float32(1/255)).
-    real(c_float), parameter, public :: UV_BYTE_SCALE = 0.003921568859368563_c_float
 
     type, public :: uv_program
         integer :: stage = -1
@@ -397,39 +391,6 @@ contains
         y = x
         if (iand(bits, int(z'7f800000', c_int32_t)) == 0) y = 0.0_c_float
     end function
-    ! x·s, dann +b, je einmal in Float32 gerundet und nicht normale Zwischenwerte auf null (volatile hält auch
-    ! -march=native vom Zusammenziehen zu FMA ab); aus den Bits des Ergebnisses das niedrigste Byte als vorzeichenlose
-    ! Zahl, danach mal UV_BYTE_SCALE. Nicht endlich (NaN, ±Unendlich aus nicht endlichem Eingang, s, b oder Überlauf)
-    ! scheitert; der Wert ist dann 0.
-    real(c_float) function byte_quantize32(x, s, b, failed) result(y)
-        real(c_float), intent(in) :: x, s, b
-        logical, intent(out) :: failed
-        real(c_float), volatile :: product, total
-        integer(c_int32_t) :: bits
-        product = uv_normal32(uv_normal32(x) * uv_normal32(s))
-        total = uv_normal32(product + uv_normal32(b))
-        failed = .not. ieee_is_finite(total)
-        y = 0
-        if (failed) return
-        bits = transfer(total, 0_c_int32_t)
-        y = real(iand(bits, 255_c_int32_t), c_float) * UV_BYTE_SCALE
-    end function
-    ! Dasselbe für das Double-Orakel: Die Operation ist durch Float32-Bits bestimmt, deshalb werden Eingaben und beide
-    ! Rechenschritte ausdrücklich nach Float32 gerundet (mit Flush to zero); Ergebnis ist der Float32-Wert in Double,
-    ! also genau das, was run32 liefert.
-    real(real64) function byte_quantize64(x, s, b, failed) result(y)
-        real(real64), intent(in) :: x, s, b
-        logical, intent(out) :: failed
-        real(c_float), volatile :: product, total
-        integer(c_int32_t) :: bits
-        product = uv_normal32(uv_normal32(real(x, c_float)) * uv_normal32(real(s, c_float)))
-        total = uv_normal32(product + uv_normal32(real(b, c_float)))
-        failed = .not. ieee_is_finite(total)
-        y = 0
-        if (failed) return
-        bits = transfer(total, 0_c_int32_t)
-        y = real(real(iand(bits, 255_c_int32_t), c_float) * UV_BYTE_SCALE, real64)
-    end function
     ! min und max wie GLSL: min(x, y) = y < x ? y : x, max(x, y) = x < y ? y : x (ein NaN in x bleibt, eines in y
     ! nicht). saturate ist min(max(x, 0), 1), behält −0.
     elemental real(real64) function min64(x, y) result(z)
@@ -627,7 +588,7 @@ contains
         integer :: n, m, i, k, op, d, p, sel, limit, inputs, clocks, reads, samples, outputs, chosen
         integer :: src(4), layers(UV_SAMPLE_MAPS-1)
         logical :: written(0:UV_REGISTERS-1), known(4,0:UV_REGISTERS-1), live(4,0:UV_REGISTERS-1)
-        logical :: zero_divisor(4,size(code,2)), zero_direction(size(code,2)), need(4), tk(4), qbad(4), material, extended
+        logical :: zero_divisor(4,size(code,2)), zero_direction(size(code,2)), need(4), tk(4), material, extended
         logical :: procedural
         real(c_float) :: kv(4,0:UV_REGISTERS-1), tv(4)
         ! Die Konstanten mit den Werten, die die Engine für Rampen ableitet (derive_ramp); so faltet der Prüfer
@@ -684,7 +645,7 @@ contains
         zero_divisor = .false.; zero_direction = .false.
         do i = 1, n
             op = int(code(1, i)); d = int(code(2, i)); p = int(code(4, i))
-            if (op < 1 .or. op > LAST_OP .or. op == RESERVED_OP) then
+            if (op < 1 .or. op > LAST_OP .or. any(op == RESERVED_OPS)) then
                 call fail(i, 'unbekannte Operation')
                 return
             end if
@@ -839,16 +800,6 @@ contains
                     if (chooses_second(real(kv(k, src(1)), real64))) chosen = src(2)
                     tk(k) = known(k, chosen); tv(k) = kv(k, chosen)
                 end do
-            case (UV_OP_BYTE_QUANTIZE)
-                ! xyz aus den drei Quellen bekannt; w ist fest 0. Ein nicht endlicher fester Wert ist nicht bekannt
-                ! (er scheitert zur Laufzeit), damit die Nullperiodenprüfung ihn nicht als Null liest.
-                qbad = .false.
-                do k = 1, 3
-                    tk(k) = known(k, src(1)) .and. known(k, src(2)) .and. known(k, src(3))
-                    if (tk(k)) tv(k) = byte_quantize32(kv(k, src(1)), kv(k, src(2)), kv(k, src(3)), qbad(k))
-                    if (tk(k)) tk(k) = .not. qbad(k)
-                end do
-                tk(4) = .true.; tv(4) = 0
             case (UV_OP_SCENE_DEPTH)
                 ! Die Tiefe hängt am Koordinatenpaar und am Bild; nichts davon ist eine Konstante. w = 0.
                 reads = ior(reads, UV_READS_SCENE_DEPTH)
@@ -970,11 +921,6 @@ contains
             case (UV_OP_SELECT)
                 do k = 1, 3
                     live(:, src(k)) = live(:, src(k)) .or. need
-                end do
-            case (UV_OP_BYTE_QUANTIZE)
-                ! Nur xyz der drei Quellen werden gelesen; w der Quellen und das feste w des Ergebnisses nicht.
-                do k = 1, 3
-                    live(1:3, src(k)) = live(1:3, src(k)) .or. need(1:3)
                 end do
             case (UV_OP_SCENE_DEPTH)
                 ! Gelesen wird das Koordinatenpaar der Quelle.
@@ -1592,13 +1538,6 @@ contains
                         t(k) = c(k); tb(k) = bad(k, src(1)) .or. bad(k, src(3))
                     end if
                 end do
-            case (UV_OP_BYTE_QUANTIZE)
-                ! Je xyz x·s, dann +b (beide in Float32), Bits, niedrigstes Byte / 255; w ist 0. Fehlerbits der drei
-                ! Quellen und nicht endliche Zwischenwerte reisen mit.
-                do k = 1, 3
-                    t(k) = byte_quantize64(a(k), b(k), c(k), tb(k))
-                    tb(k) = tb(k) .or. bad(k, src(1)) .or. bad(k, src(2)) .or. bad(k, src(3))
-                end do
             case (UV_OP_SCENE_DEPTH)
                 ! Die Tiefe an der Koordinate a.xy; das Orakel kennt keine Tiefenkarte und liest den festen Wert
                 ! inputs%scene_depth (wie inputs%sampled bei `sample`). An einer nicht endlichen Koordinate scheitert die
@@ -1629,7 +1568,7 @@ contains
             case (UV_OP_SCREEN_UV); t(1:2) = inputs%screen_uv
             case (UV_OP_SCENE_DISTANCE); t(1) = inputs%scene_distance
             case (UV_OP_RAMP)
-                ! Der Float32-Kern (wie byte-quantize); nicht endliches x (nach Float32) oder sein Bit scheitern
+                ! Der Float32-Kern; nicht endliches x (nach Float32) oder sein Bit scheitern
                 ! in allen vier. Ab 2^128 − 2^103 (Mitte zwischen huge und 2^128; die Mitte rundet zur geraden Mantisse,
                 ! also nach ∞) rundet x nach Float32 zu ∞: genau dann scheitert auch run32, Double = Float32.
                 tb = bad(1, src(1))
@@ -1890,12 +1829,6 @@ contains
                         t(k) = c(k); tb(k) = bad(k, src(1)) .or. bad(k, src(3))
                     end if
                 end do
-            case (UV_OP_BYTE_QUANTIZE)
-                do k = 1, 3
-                    t(k) = byte_quantize32(a(k), b(k), c(k), tb(k))
-                    tb(k) = tb(k) .or. bad(k, src(1)) .or. bad(k, src(2)) .or. bad(k, src(3))
-                end do
-                t(4) = 0
             case (UV_OP_SCENE_DEPTH)
                 ! Wie run64: fester Tiefenwert des Orakels an a.xy, w = 0; nicht endliche Koordinate scheitert.
                 tb = any(bad(1:2, src(1)))

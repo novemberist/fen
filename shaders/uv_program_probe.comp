@@ -1,0 +1,199 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+
+// Prüfkern der UV-Programme: derselbe Interpreter wie in mesh.frag und mesh.vert (uv_program.glsl) über viele
+// Eingabesätze und alle Programme eines Vorrats, mit UV_SPECIALIZED derselbe spezialisierte Strom
+// (uv_program_special.glsl) einer Pipeline, mit UV_SPECIAL_VERTEX dazu der Strom der Eckpunktprogramme; das Ergebnis
+// vergleicht der Test mit dem CPU-Orakel evaluate_uv32. Mit einer Abhängigkeitskarte für `sample` und der Basis aus
+// Normale und Tangente (uv_program_frame). Satz 0 erst die Karte mit
+// Sampler, dann Buffer zum Lesen, Satz 1 zum Schreiben, Satz 2 Uniforms (SDL3 GPU).
+layout(local_size_x = 64) in;
+
+layout(set = 0, binding = 0) uniform sampler2D dependent_map;
+
+layout(std430, set = 0, binding = 1) readonly buffer UvPrograms {
+    uvec4 word[];
+} programs;
+
+// Je Satz elf Vierer: uv0.xy uv1.xy | uv2.xy view.xy | color | normal.xyz view.z | vertex0 | vertex1 | vertex2 |
+// vertex3 | T.xyz B.x | B.yz N.xy | N.z und drei unbenutzte.
+layout(std430, set = 0, binding = 2) readonly buffer Cases {
+    vec4 value[];
+} cases;
+
+// Je Satz und Programm zwei Vierer: (u, v, 1 bei festem Fehlerergebnis des Fragments, 1 bei dem des Eckpunkts) und
+// der ganze Vierer des Ergebnisses nach der Regel des Eckpunkts ((0, 0, 0, 0) bei Fehler). Spezialisiert schreibt der
+// Fragmentstrom nur den ersten (ohne Eckpunktfehler), der Eckpunktstrom nur dessen vierte Komponente und den zweiten.
+layout(std430, set = 1, binding = 0) buffer Results {
+    vec4 value[];
+} results;
+
+layout(set = 2, binding = 0) uniform Probe {
+    // x Zahl der Sätze, y Zahl der Programme (Plätze 1..y); spezialisiert z der Ausgang; w die Basis: 0 aus dem
+    // Satz, 1 native, 2 engine, 3 engine mit interpolierter Händigkeit, je aus Normale und vertex0 als Tangente.
+    uvec4 counts;
+    vec4 clocks[4]; // die 16 Materialuhren
+    // Die Wörter 1..12 des Teils wie in UvDraw (maps, vertices, color); spezialisiert liest uv_program_slot dort
+    // den Platz zur Auswahl einer Konstanten, mit derselben Maske wie mesh.frag und mesh.vert.
+    uvec4 parts[3];
+} probe;
+
+uvec4 uv_program_word(uint index) {
+    return programs.word[index];
+}
+
+float uv_program_clock(uint clock) {
+    return probe.clocks[clock / 4u][clock % 4u];
+}
+
+#ifdef UV_SPECIALIZED
+// Spezialisiert (uv_program_probe_special.comp.spv; uv_program_probe_vertex.comp.spv): Programme je
+// Pipeline als Spezialisierungskonstanten (uv_program_special.glsl); die Uhrmaske des Tests nennt alle 16 Uhren, die
+// Stelle ist also die Nummer.
+float uv_program_value(uint at) {
+    return probe.clocks[at / 4u][at % 4u];
+}
+
+// Platz zur Auswahl (1..6 Karte, 7 Farbprogramm, 8 Lichtprogramm, 9..12 Eckpunktergebnis), immer auf 16 Bit.
+uint uv_program_slot(uint selector) {
+    if (selector >= 9u) return probe.parts[1][min(selector - 9u, 3u)] & 0xffffu;
+    if (selector == 7u) return probe.parts[2].x & 0xffffu;
+    if (selector == 8u) return probe.parts[2].y & 0xffffu;
+    uint m = selector - 1u;
+    return (probe.parts[0][min(m >> 1u, 2u)] >> (16u * (m & 1u))) & 0xffffu;
+}
+#endif
+
+// Im Compute-Shader ohne Ableitungen: Stufe 0 (die Prüfung vergleicht an Texelmitten und ohne Mips).
+vec4 uv_program_sample(uint map, vec2 at) {
+    return textureLod(dependent_map, at, 0.0);
+}
+
+// Teilkarten und Parameter der Materialprogramme prüft dieser Kern nicht; hier nie gerufen.
+vec4 uv_program_map_texel(uint map) {
+    return vec4(0.0);
+}
+
+vec4 uv_program_param(uint k) {
+    return vec4(0.0);
+}
+
+// Zusätzliche Materialvierer (dyn) prüft dieser Kern nicht; hier nie gerufen.
+vec4 uv_program_dyn(uint k) {
+    return vec4(0.0);
+}
+
+// Würfel, rohe Attribute und Modellmatrix prüft dieser Kern nicht.
+vec4 uv_program_cube(uint slot, vec3 direction) {
+    return vec4(0.0);
+}
+
+vec4 uv_program_cube_bias(uint slot, vec3 direction, float bias_value) {
+    return vec4(0.0);
+}
+
+// Szenentiefe prüft der Bildweg (der Kern kennt keine Tiefenkarte); nie gerufen, die Eingaben sagen es.
+vec4 uv_program_scene_depth(vec2 at) {
+    return vec4(0.0);
+}
+
+float uv_program_scene_distance() {
+    return 0.0;
+}
+
+vec4 uv_program_attribute(uint k) {
+    return vec4(0.0);
+}
+
+mat3 uv_program_model() {
+    return mat3(0.0);
+}
+
+#ifdef UV_SPECIALIZED
+// Die Teilkarten-UV des Farbprogramms braucht dieser Prüfkern nicht.
+void uv_special_emitted(uint which, vec2 uv) {
+}
+#endif
+
+#include "uv_program.glsl"
+#ifdef UV_SPECIALIZED
+#include "uv_program_special.glsl"
+#endif
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    uint count = probe.counts.x;
+    if (i >= count * probe.counts.y) return;
+    uint item = i % count;
+    uint slot = i / count + 1u;
+    uint at = 11u * item;
+    vec4 c0 = cases.value[at], c1 = cases.value[at + 1u], c2 = cases.value[at + 2u], c3 = cases.value[at + 3u];
+    vec4 c8 = cases.value[at + 8u], c9 = cases.value[at + 9u], c10 = cases.value[at + 10u];
+    UvProgramInputs inputs;
+    inputs.uv[0] = c0.xy;
+    inputs.uv[1] = c0.zw;
+    inputs.uv[2] = c1.xy;
+    inputs.color = c2;
+    inputs.normal = c3.xyz;
+    inputs.view = vec3(c1.zw, c3.w);
+    inputs.vertex[0] = cases.value[at + 4u];
+    inputs.vertex[1] = cases.value[at + 5u];
+    inputs.vertex[2] = cases.value[at + 6u];
+    inputs.vertex[3] = cases.value[at + 7u];
+    inputs.vertex_bad = 0u;
+    inputs.basis = mat3(c8.xyz, vec3(c8.w, c9.xy), vec3(c9.zw, c10.x));
+    inputs.basis_bad = false;
+    inputs.base_color = vec4(0.0);
+    // Bildschirmlage, Projektionsgrößen und Tiefenkopie gibt es im Prüfkern nicht; die Operationen scheitern hier.
+    inputs.clip = vec4(0.0);
+    inputs.projection = vec4(0.0);
+    inputs.scene_depth_bad = true;
+    // Ort im Modell, Weltort und Weltnormale prüft dieser Kern nicht.
+    inputs.object = vec3(0.0);
+    inputs.world = vec3(0.0);
+    inputs.world_normal = vec3(0.0);
+    inputs.vertex_color = vec4(1.0);
+    inputs.screen_uv = vec2(0.0);
+    if (probe.counts.w != 0u)
+        inputs.basis = uv_program_frame(min(probe.counts.w, 2u), inputs.normal, inputs.vertex[0], probe.counts.w == 3u,
+                                        inputs.basis_bad);
+#if defined(UV_SPECIALIZED) && defined(UV_SPECIAL_VERTEX)
+    // Strom der Eckpunktprogramme: Ausgang counts.z als ganzer Vierer.
+    vec4 o0, o1, o2, o3;
+    uint special_failed;
+    uv_special_vertex_run(inputs, o0, o1, o2, o3, special_failed);
+    uint pick = probe.counts.z;
+    vec4 whole = pick == 0u ? o0 : (pick == 1u ? o1 : (pick == 2u ? o2 : o3));
+    bool failed4 = ((special_failed >> pick) & 1u) != 0u;
+    results.value[2u * i] = vec4(0.0, 0.0, 0.0, failed4 ? 1.0 : 0.0);
+    results.value[2u * i + 1u] = whole;
+#elif defined(UV_SPECIALIZED)
+    // Die Programme der Pipeline; das Ergebnis ist Ausgang counts.z (so prüft der Test auch ein Programm hinter
+    // einem anderen, das alle Register beschreibt).
+    vec2 o0, o1, o2, o3;
+    uint special_failed;
+    uv_special_run(inputs, o0, o1, o2, o3, special_failed);
+    uint pick = probe.counts.z;
+    vec2 uv = pick == 0u ? o0 : (pick == 1u ? o1 : (pick == 2u ? o2 : o3));
+    bool failed = ((special_failed >> pick) & 1u) != 0u;
+    // Die Konstante der Farbausgänge bleibt so im Modul (SpecId 262; das Patchen sucht jede).
+    if (uv_special_color > 7u) failed = true;
+    results.value[2u * i] = vec4(uv, failed ? 1.0 : 0.0, 0.0);
+    results.value[2u * i + 1u] = vec4(0.0);
+#else
+    // Interpreter: dieselbe Schleife wie uv_program_run, dann beide Ergebnisregeln über dieselben Register.
+    uvec4 head = uv_program_word(slot - 1u);
+    vec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0), r3 = vec4(0.0);
+    vec4 r4 = vec4(0.0), r5 = vec4(0.0), r6 = vec4(0.0), r7 = vec4(0.0);
+    uint bad = 0u;
+    for (uint k = 0u; k < head.y; k++) {
+        uvec4 ins = uv_program_word(head.x + k);
+        uv_program_step(ins.x, ins.y, ins.z, ins.w, head.z, inputs, r0, r1, r2, r3, r4, r5, r6, r7, bad);
+    }
+    bool failed, failed4;
+    vec2 uv = uv_program_result(head.w, r0, r1, r2, r3, r4, r5, r6, r7, bad, failed);
+    vec4 whole = uv_program_result4(head.w, r0, r1, r2, r3, r4, r5, r6, r7, bad, failed4);
+    results.value[2u * i] = vec4(uv, failed ? 1.0 : 0.0, failed4 ? 1.0 : 0.0);
+    results.value[2u * i + 1u] = whole;
+#endif
+}

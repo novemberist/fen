@@ -1,0 +1,30 @@
+#version 450
+
+// Versuch für CORTAO (Modultest): Kann ein Lauf dieselbe 2D-Textur auf mehreren Mip-Stufen zugleich beschreiben (fünf
+// Bindungen, je eine Stufe), und geht R8_UNORM als Speicherbild? Die Textur ist R32_FLOAT und trägt Ganzzahlen als
+// Bitmuster (SDL3 GPU erlaubt Ganzzahlformate nicht mit Sampler): Jede Stelle jeder Stufe bekommt 2^30 + Stufe · 2^24 +
+// x · 2^12 + y (Bit 30 hält das Muster eine gewöhnliche Gleitkommazahl); das R8-Bild x / 255.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 1, binding = 0, r32f) uniform writeonly image2D level0;
+layout(set = 1, binding = 1, r32f) uniform writeonly image2D level1;
+layout(set = 1, binding = 2, r32f) uniform writeonly image2D level2;
+layout(set = 1, binding = 3, r32f) uniform writeonly image2D level3;
+layout(set = 1, binding = 4, r32f) uniform writeonly image2D level4;
+layout(set = 1, binding = 5, r8) uniform writeonly image2D mask;
+
+vec4 code(uint level, ivec2 at) {
+    return vec4(uintBitsToFloat(0x40000000u | (level << 24u) | (uint(at.x) << 12u) | uint(at.y)));
+}
+
+void main() {
+    ivec2 at = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 extent = imageSize(level0);
+    if (any(greaterThanEqual(at, extent))) return;
+    imageStore(level0, at, code(0u, at));
+    imageStore(mask, at, vec4(float(at.x) / 255.0));
+    if (all(lessThan(at, imageSize(level1)))) imageStore(level1, at, code(1u, at));
+    if (all(lessThan(at, imageSize(level2)))) imageStore(level2, at, code(2u, at));
+    if (all(lessThan(at, imageSize(level3)))) imageStore(level3, at, code(3u, at));
+    if (all(lessThan(at, imageSize(level4)))) imageStore(level4, at, code(4u, at));
+}

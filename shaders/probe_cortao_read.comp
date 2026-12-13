@@ -1,0 +1,39 @@
+#version 450
+
+// Versuch für CORTAO (Modultest): Bitmuster mit Sampler lesen, wie es die Hüllen von CORTAO tun. Aus der
+// R32_FLOAT-Textur mit Mips (probe_cortao_write.comp) je Stufe die Stelle (1, 0) über textureLod mit gebrochener Stufe
+// (nächste Stufe), dazu Gegenproben auf Stufe 0 und vier Stellen einer R16_UNORM-Textur mit drei Dimensionen (als
+// Ganzzahl zurückgerechnet, wie CORTAO es für Shader Model 6.6 vorschlägt). Ergebnis als Bitmuster in einem Buffer; die
+// Werte der Tabelle mit gesetztem Bit 30 (die Prüfung holt sie als Gleitkommazahlen, kleine Muster würden 0).
+layout(local_size_x = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D packed_levels;
+layout(set = 0, binding = 1) uniform sampler3D table;
+
+layout(std430, set = 1, binding = 0) buffer Results {
+    uint value[];
+} results;
+
+uint table_at(vec3 at, vec3 extent) {
+    return uint(textureLod(table, (at + 0.5) / extent, 0.0).r * 65535.0 + 0.5) | 0x40000000u;
+}
+
+void main() {
+    for (int level = 0; level < 5; level++) {
+        vec2 size = vec2(textureSize(packed_levels, level));
+        // 0,3 über der Stufe: Ein Sampler mit Mip-Modus „nächste“ bleibt auf ihr.
+        results.value[level] = floatBitsToUint(textureLod(packed_levels, (vec2(1.0, 0.0) + 0.5) / size, float(level) + 0.3).r);
+    }
+    vec3 extent = vec3(textureSize(table, 0));
+    results.value[5] = table_at(vec3(0.0, 0.0, 0.0), extent);
+    results.value[6] = table_at(vec3(5.0, 0.0, 0.0), extent);
+    results.value[7] = table_at(vec3(0.0, 7.0, 0.0), extent);
+    results.value[8] = table_at(vec3(3.0, 2.0, 1.0), extent);
+    // Gegenproben auf Stufe 0: genau Stufe 0, texelFetch, zwei weitere Stellen.
+    vec2 size = vec2(textureSize(packed_levels, 0));
+    results.value[9] = floatBitsToUint(textureLod(packed_levels, vec2(1.5, 0.5) / size, 0.0).r);
+    results.value[10] = floatBitsToUint(texelFetch(packed_levels, ivec2(1, 0), 0).r);
+    results.value[11] = floatBitsToUint(texelFetch(packed_levels, ivec2(5, 3), 0).r);
+    results.value[12] = floatBitsToUint(textureLod(packed_levels, vec2(5.5, 3.5) / size, 0.0).r);
+    results.value[13] = floatBitsToUint(textureLod(packed_levels, vec2(17.5, 9.5) / size, 0.0).r);
+}

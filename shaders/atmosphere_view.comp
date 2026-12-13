@@ -1,0 +1,27 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "atmosphere_model.glsl"
+#include "atmosphere_integrate.glsl"
+layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
+layout(set=0,binding=0) uniform sampler3D transmittance;
+layout(set=0,binding=1) uniform sampler3D multiple;
+layout(rgba32f,set=1,binding=0) uniform writeonly image3D target;
+void main() {
+    ivec3 pixel=ivec3(gl_GlobalInvocationID), extent=imageSize(target);
+    if (any(greaterThanEqual(pixel,extent))) return;
+    vec3 d=atm_view_direction(vec2(pixel.xy)/vec2(extent.xy-1));
+    vec3 p=vec3(0.0,ATM_RADIUS+atmosphere.eye.x,0.0);
+    float distance=atm_length(p,d);
+    vec3 l=vec3(0.0),t=vec3(1.0);
+    int steps=48*max(1,int(atmosphere.source.w));
+    for (int i=0;i<steps;i++) {
+        float a=float(i)/float(steps),b=float(i+1)/float(steps);
+        // Quadratische Schritte lösen die bodennahe Luft auch am Zenit auf.
+        atm_step(p+d*distance*(a*a+b*b)*0.5,d,distance*(b*b-a*a),transmittance,multiple,l,t);
+    }
+    if (atm_ground(p,d)) {
+        vec3 q=p+d*distance;
+        l+=t*atmosphere.source.rgb*atmosphere.eye.z*max(dot(normalize(q),atmosphere.sun.xyz),0.0)*atm_trans(transmittance,q+normalize(q)*0.001,atmosphere.sun.xyz);
+    }
+    imageStore(target,pixel,vec4(l,1.0));
+}

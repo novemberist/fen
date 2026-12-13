@@ -1,7 +1,7 @@
 ! Erzeugt die GPU-Objekte, die der Renderer einmal beim Start anlegt: die Pipelines für Szene, Schatten, Himmel,
-! Partikel, Decals, Wasser und die Durchgänge über das ganze Bild (Tonwertkurve und Verwandte), die Sampler und die
-! Schattenkarte. Hier steht, wie die Vertex-Daten aufgebaut sind und welche
-! Zustände (Tiefe, Blending, Culling) jede Pipeline hat; gezeichnet wird in renderer.
+! Partikel, Decals und die Durchgänge über das ganze Bild (Tonwertkurve und Verwandte), die Sampler und die
+! Schattenkarte. Hier steht, wie die Vertex-Daten aufgebaut sind und welche Zustände (Tiefe, Blending, Culling) jede
+! Pipeline hat; gezeichnet wird in renderer.
 module pipelines
     use, intrinsic :: iso_c_binding, only: c_associated, c_bool, c_float, c_int, c_int32_t, c_loc, c_null_ptr, c_ptr
     use :: gpu_helpers, only: load_shader
@@ -18,38 +18,14 @@ module pipelines
 
     public :: supported_depth_format, create_pipeline, create_screen_pipeline, create_sampler, create_shadow_objects
     public :: map_sampler_info
-    public :: create_atlas_pipeline
-    public :: create_shadow_pipeline, create_sprite_pipeline, create_world_text_pipeline, create_ribbon_pipeline, create_decal_pipeline, create_water_pipeline
+    public :: create_shadow_pipeline, create_sprite_pipeline, create_world_text_pipeline, create_ribbon_pipeline, create_decal_pipeline
     public :: create_stencil_pipeline, stencil_format_supported
-    public :: clip_twin, field_twin, release_clip_twins
-    ! Wie oft field_twin keine Fassung fand und der Auftrag entfiel.
-    integer, public, save :: field_twin_missing = 0
-
-    ! Planare Spiegelung: Die Angaben jeder Szenenpipeline aus create_pipeline, damit
-    ! clip_twin für den Spiegeldurchgang dieselbe Pipeline mit den Eckpunkt-Shadern *_clip (mesh.vert mit -DCLIP,
-    ! gl_ClipDistance) anlegen kann. Ein nicht zugeteiltes Feld ist beim Weiterreichen ein fehlendes Argument.
-    type :: pipeline_recipe
-        type(c_ptr) :: device = c_null_ptr, pipeline = c_null_ptr, twin(3) = c_null_ptr, field = c_null_ptr
-        logical :: twin_tried(3) = .false., field_tried = .false., probe_field = .false.
-        integer(c_int) :: color_format = 0, surface_format = 0, depth_format = 0
-        logical :: blended = .false., skinned = .false., stage_msaa = .false.
-        logical, allocatable :: additive, atmosphere, multiply, tangents, specular_maps, emissive_map, &
-                                interpolated_handedness, map_uvs, uv_programs, uv_special_vertex_wide, parallax, &
-                                weighted_skin_normals, coverage, stencil_gate, blended_samples, scene_depth
-        integer, allocatable :: uv_level, samples, destination_blend, uv_special_family
-        integer(c_int32_t), allocatable :: uv_special(:), uv_special_vertex(:)
-    end type pipeline_recipe
-    type(pipeline_recipe), allocatable :: recipes(:)
-    integer :: recipe_count = 0
-    ! Pipelines ohne Rezept, die field_twin schon einmal gemeldet hat (die Meldung darf nicht je Bild kommen).
-    type(c_ptr), save :: field_reported(8)
-    integer, save :: field_reported_count = 0
 
     ! Bytes je Eintrag im Instanz-Buffer: die Nummer einer Matrix.
     integer, parameter, public :: INSTANCE_BYTES = 4
     ! Zielmischung Screen (draw_batch%destination_blend): S + D·(1 − S); der Renderer setzt dafür im
-    ! Uniform-Block Material lightmap.y = 2, mesh.frag begrenzt S auf 0..1 ohne Speicherfaktor der Nacht, und die
-    ! Mischkonstante bringt den Faktor (Quelle CONSTANT_COLOR).
+    ! Uniform-Block Material lightmap.y = 2, mesh.frag begrenzt S auf 0..1, und die Mischkonstante (renderer.f90
+    ! setzt sie auf 1) ist der Quellfaktor (CONSTANT_COLOR).
     integer, parameter, public :: DESTINATION_SCREEN = 4
     ! Kantenlänge der Schattenkarte in Pixeln.
     ! Schatten der Sonne in Stufen: jede Stufe ein Quadrat von SHADOW_MAP_SIZE Texeln, alle zusammen in einer Karte
@@ -120,7 +96,7 @@ contains
                              multiply, tangents, specular_maps, emissive_map, interpolated_handedness, &
                              map_uvs, uv_programs, uv_special, uv_special_family, uv_special_vertex, &
                              uv_special_vertex_wide, parallax, weighted_skin_normals, uv_level, samples, coverage, destination_blend, stencil_gate, &
-                             blended_samples, scene_depth, clip, probe_field, retro, affine, stage_msaa) result(pipeline)
+                             blended_samples, scene_depth) result(pipeline)
         type(c_ptr), intent(in) :: device
         ! surface_format: Format des zweiten Farbziels, in das mesh.frag Normale und Glätte schreibt.
         integer(c_int), intent(in) :: color_format, surface_format, depth_format
@@ -136,10 +112,6 @@ contains
         ! Der Teil hat die Szenentiefe (Materialregel :scene-depth): eigene Fragmentvariante mit dem Tiefensampler
         ! (*_scenedepth, nur für durchscheinend gezeichnete Teile; ein Sampler mehr).
         logical, intent(in), optional :: scene_depth
-        ! clip (nur clip_twin): Eckpunkt-Shader *_clip, die unter der Spiegelebene abschneiden; ohne Angabe merkt
-        ! sich create_pipeline die Angaben für clip_twin.
-        logical, intent(in), optional :: clip, retro, affine
-        logical :: clipping, pixel_grid
         logical, intent(in), optional :: additive, multiply
         logical, intent(in), optional :: atmosphere
         logical :: air, tangent_variant, specular_variant, emission_variant, uv_variant
@@ -185,11 +157,6 @@ contains
         ! coverage (nur mit samples > 1; Alpha-to-Coverage): Das Alpha des ersten Ziels bestimmt die gedeckten
         ! Abtastungen; mesh.frag schreibt es dafür (lighting.fog_range.w). Ohne Angabe aus.
         logical, intent(in), optional :: coverage
-        ! probe_field (nur field_twin): die Fassung *_field von mesh.frag, die die Messpunkte einzeln nach dem
-        ! Tiefenfeld gewichtet. Eckpunkte, Bindungen und Ziele wie ohne.
-        logical, intent(in), optional :: probe_field
-        logical, intent(in), optional :: stage_msaa
-        logical :: field_variant
         integer :: sample_total
         integer(c_int32_t) :: level(0:0)
         logical :: parallax_variant, gate, mix_samples
@@ -260,15 +227,6 @@ contains
         if (present(weighted_skin_normals)) then
             if (weighted_skin_normals .and. skinned) vertex_path = vertex_path // "_weighted"
         end if
-        clipping = .false.
-        if (present(clip)) clipping = clip
-        if (clipping) vertex_path = vertex_path // "_clip"
-        pixel_grid = .false.
-        if (present(retro)) pixel_grid = retro
-        if (pixel_grid) vertex_path = vertex_path // "_retro"
-        if (present(affine)) then
-            if (affine) vertex_path = vertex_path // "_affine"
-        end if
         vertex_path = vertex_path // ".vert.spv"
         fragment_path = "build/shaders/"
         if (air) fragment_path = fragment_path // "atmosphere_"
@@ -290,15 +248,13 @@ contains
             end if
         end if
         if (depth_variant) fragment_path = fragment_path // "_scenedepth"
-        field_variant = .false.
-        if (present(probe_field)) field_variant = probe_field
         if (sample_total > 1) fragment_path = fragment_path // "_msaa"
         fragment_path = fragment_path // ".frag.spv"
         ! Jede Fassung von mesh.frag liest die Schichten der Decals vor dem Licht als eine Textur nur zum Lesen (hinter
         ! den Samplern, num_storage_textures=texture_count); ohne solche Decals ist eine leere gebunden.
         ! Abhängigkeitsplatz (DEPENDENT_MAP in mesh.frag): Parallax und alle UV-Programm-Varianten; dahinter in den
-        ! UV-Programm-Varianten die Programmkarten 1 und 2 und der Würfel (mit Luftbild, Glanz- und Emissionskarte 16,
-        ! die Grenze von SDL je Stufe).
+        ! UV-Programm-Varianten die Programmkarten 1 und 2 und der Würfel (mit Atmosphäre 16, die Grenze von SDL je
+        ! Stufe).
         ! Die Szenentiefe nimmt den Platz des Würfels (ein Teil mit :scene-depth liest keinen), die Zahl der Sampler
         ! bleibt dieselbe und damit bei höchstens 16 je Stufe.
         sampler_count = 10 + merge(2, 0, air) + merge(1, 0, parallax_variant .or. program_variant) &
@@ -329,16 +285,16 @@ contains
             fragment_shader = load_shader(device, fragment_path, SDL_GPU_SHADERSTAGE_FRAGMENT, merge(3, 2, air) + 1, &
                                           sampler_count, num_storage_buffers=merge(2, 1, air) + 1, &
                                           specialization=uv_special(0:uv_special_length(family) - 1), strict=.true., &
-                                          num_storage_textures=texture_count, affine_uv=affine)
+                                          num_storage_textures=texture_count)
         else if (program_variant .and. level(0) /= 0) then
             fragment_shader = load_shader(device, fragment_path, SDL_GPU_SHADERSTAGE_FRAGMENT, merge(3, 2, air) + 1, &
                                           sampler_count, num_storage_buffers=merge(2, 1, air) + 1, specialization=level, &
-                                          num_storage_textures=texture_count, affine_uv=affine)
+                                          num_storage_textures=texture_count)
         else
             fragment_shader = load_shader(device, fragment_path, SDL_GPU_SHADERSTAGE_FRAGMENT, &
                 merge(3, 2, air)+merge(1,0,program_variant), sampler_count, &
                                           num_storage_buffers=merge(2, 1, air)+merge(1,0,program_variant), &
-                                          num_storage_textures=texture_count, affine_uv=affine)
+                                          num_storage_textures=texture_count)
         end if
 
         if (c_associated(vertex_shader) .and. c_associated(fragment_shader)) then
@@ -418,8 +374,7 @@ contains
                         color_targets(1)%blend_state%src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA
                         color_targets(1)%blend_state%dst_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_COLOR
                     case (DESTINATION_SCREEN) ! S.rgb + D.rgb * (1 - S.rgb); S begrenzt mesh.frag auf 0..1
-                        ! Die Konstante ist der Speicherfaktor der Nacht (sonst 1, renderer.f90): S kommt ohne ihn,
-                        ! D mit ihm, und das Ergebnis trägt ihn wieder.
+                        ! Die Konstante ist der Quellfaktor; renderer.f90 setzt sie auf 1.
                         color_targets(1)%blend_state%src_color_blendfactor = SDL_GPU_BLENDFACTOR_CONSTANT_COLOR
                         color_targets(1)%blend_state%dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_COLOR
                     end select
@@ -479,173 +434,7 @@ contains
         ! Die Pipeline hält eigene Referenzen; die Shader-Objekte werden nicht mehr gebraucht.
         if (c_associated(vertex_shader)) call sdl_release_gpu_shader(device, vertex_shader)
         if (c_associated(fragment_shader)) call sdl_release_gpu_shader(device, fragment_shader)
-        if (c_associated(pipeline) .and. .not. (clipping .or. pixel_grid)) call remember
-    contains
-        ! Legt die Angaben unter der Adresse der neuen Pipeline ab. Trägt eine freigegebene Pipeline dieselbe Adresse,
-        ! gilt ihr Eintrag nicht mehr: Er wird überschrieben und sein Zwilling freigegeben.
-        subroutine remember
-            type(pipeline_recipe) :: recipe
-            type(pipeline_recipe), allocatable :: grown(:)
-            integer :: slot, variant
-
-            recipe%device = device
-            recipe%pipeline = pipeline
-            recipe%color_format = color_format
-            recipe%surface_format = surface_format
-            recipe%depth_format = depth_format
-            recipe%blended = blended
-            recipe%skinned = skinned
-            if (present(additive)) recipe%additive = additive
-            if (present(atmosphere)) recipe%atmosphere = atmosphere
-            if (present(multiply)) recipe%multiply = multiply
-            if (present(tangents)) recipe%tangents = tangents
-            if (present(specular_maps)) recipe%specular_maps = specular_maps
-            if (present(emissive_map)) recipe%emissive_map = emissive_map
-            if (present(interpolated_handedness)) recipe%interpolated_handedness = interpolated_handedness
-            if (present(map_uvs)) recipe%map_uvs = map_uvs
-            if (present(uv_programs)) recipe%uv_programs = uv_programs
-            if (present(uv_special)) recipe%uv_special = uv_special
-            if (present(uv_special_family)) recipe%uv_special_family = uv_special_family
-            if (present(uv_special_vertex)) recipe%uv_special_vertex = uv_special_vertex
-            if (present(uv_special_vertex_wide)) recipe%uv_special_vertex_wide = uv_special_vertex_wide
-            if (present(parallax)) recipe%parallax = parallax
-            if (present(weighted_skin_normals)) recipe%weighted_skin_normals = weighted_skin_normals
-            if (present(uv_level)) recipe%uv_level = uv_level
-            if (present(samples)) recipe%samples = samples
-            if (present(coverage)) recipe%coverage = coverage
-            if (present(destination_blend)) recipe%destination_blend = destination_blend
-            if (present(stencil_gate)) recipe%stencil_gate = stencil_gate
-            if (present(blended_samples)) recipe%blended_samples = blended_samples
-            if (present(scene_depth)) recipe%scene_depth = scene_depth
-            if (present(stage_msaa)) recipe%stage_msaa = stage_msaa
-            recipe%probe_field = field_variant
-            slot = recipe_slot(device, pipeline)
-            if (slot > 0) then
-                do variant = 1, size(recipes(slot)%twin)
-                    if (c_associated(recipes(slot)%twin(variant))) &
-                        call sdl_release_gpu_graphics_pipeline(device, recipes(slot)%twin(variant))
-                end do
-                if (c_associated(recipes(slot)%field)) call sdl_release_gpu_graphics_pipeline(device, recipes(slot)%field)
-            else
-                if (.not. allocated(recipes)) allocate(recipes(64))
-                if (recipe_count == size(recipes)) then
-                    allocate(grown(2 * size(recipes)))
-                    grown(1:recipe_count) = recipes(1:recipe_count)
-                    call move_alloc(grown, recipes)
-                end if
-                recipe_count = recipe_count + 1
-                slot = recipe_count
-            end if
-            recipes(slot) = recipe
-        end subroutine remember
     end function create_pipeline
-
-    ! Platz des Eintrags zu einer Pipeline oder 0.
-    function recipe_slot(device, pipeline) result(slot)
-        type(c_ptr), intent(in) :: device, pipeline
-        integer :: slot
-
-        do slot = 1, recipe_count
-            if (c_associated(recipes(slot)%pipeline, pipeline)) then
-                if (c_associated(recipes(slot)%device, device)) return
-            end if
-        end do
-        slot = 0
-    end function recipe_slot
-
-    ! Planare Spiegelung: dieselbe Pipeline mit den Eckpunkt-Shadern *_clip (gl_ClipDistance aus dem Feld clip_plane
-    ! des Blocks Draw), angelegt beim ersten Gebrauch. Gibt die Pipeline selbst zurück, wenn sie nicht aus
-    ! create_pipeline stammt oder der Zwilling nicht entstand (dann ohne Schnitt).
-    ! Die Hauptansicht mit Pixelraster verwendet stattdessen den Zwilling *_retro mit derselben Materialbelegung.
-    function clip_twin(device, pipeline, pixel_grid, affine) result(twin)
-        type(c_ptr), intent(in) :: device, pipeline
-        logical, optional, intent(in) :: pixel_grid, affine
-        logical :: retro
-        type(c_ptr) :: twin
-
-        integer :: slot, variant
-
-        retro = .false.
-        if (present(pixel_grid)) retro = pixel_grid
-        variant = merge(2, 1, retro)
-        if (present(affine)) then
-            if (affine .and. retro) variant = 3
-        end if
-        twin = pipeline
-        slot = recipe_slot(device, pipeline)
-        if (slot == 0) return
-        associate (r => recipes(slot))
-            if (.not. r%twin_tried(variant)) then
-                r%twin_tried(variant) = .true.
-                r%twin(variant) = create_pipeline(device, r%color_format, r%surface_format, r%depth_format, r%blended, &
-                    r%skinned, additive=r%additive, atmosphere=r%atmosphere, multiply=r%multiply, tangents=r%tangents, &
-                    specular_maps=r%specular_maps, emissive_map=r%emissive_map, &
-                    interpolated_handedness=r%interpolated_handedness, map_uvs=r%map_uvs, uv_programs=r%uv_programs, &
-                    uv_special=r%uv_special, uv_special_family=r%uv_special_family, &
-                    uv_special_vertex=r%uv_special_vertex, &
-                    uv_special_vertex_wide=r%uv_special_vertex_wide, parallax=r%parallax, &
-                    weighted_skin_normals=r%weighted_skin_normals, uv_level=r%uv_level, samples=r%samples, &
-                    coverage=r%coverage, destination_blend=r%destination_blend, stencil_gate=r%stencil_gate, &
-                    blended_samples=r%blended_samples, scene_depth=r%scene_depth, probe_field=r%probe_field, &
-                    clip=.not. retro, retro=retro, affine=variant == 3, stage_msaa=r%stage_msaa)
-            end if
-            if (c_associated(r%twin(variant))) twin = r%twin(variant)
-            if (retro .and. .not. c_associated(r%twin(variant))) error stop "Rasterpipeline fehlt"
-        end associate
-    end function clip_twin
-
-    ! Tiefenfeld im Bild: Jede Fassung von mesh.frag schaltet das Tiefenfeld über lighting.probe_counts.w selbst um,
-    ! daher ist kein eigener Pipeline-Zwilling mehr nötig.
-    function field_twin(device, pipeline) result(twin)
-        type(c_ptr), intent(in) :: device, pipeline
-        type(c_ptr) :: twin
-
-        if (.not. c_associated(device)) then
-            twin = c_null_ptr
-            return
-        end if
-        twin = pipeline
-    end function field_twin
-
-    ! Ob diese Pipeline schon einmal als „ohne Fassung für das Tiefenfeld“ gemeldet wurde. Es sind nur Pipelines, die
-    ! nicht aus create_pipeline stammen (die merken sich ihre Angaben); mehr als ein paar gibt es nicht.
-    function field_refusal_reported(pipeline) result(reported)
-        type(c_ptr), intent(in) :: pipeline
-        logical :: reported
-
-        integer :: k
-
-        reported = .false.
-        do k = 1, field_reported_count
-            if (c_associated(field_reported(k), pipeline)) reported = .true.
-        end do
-        if (reported .or. field_reported_count >= size(field_reported)) return
-        field_reported_count = field_reported_count + 1
-        field_reported(field_reported_count) = pipeline
-    end function field_refusal_reported
-
-    ! Gibt alle Zwillinge des Geräts frei und vergisst seine Einträge (beim Abbau des Renderers).
-    subroutine release_clip_twins(device)
-        type(c_ptr), intent(in) :: device
-
-        integer :: k, kept, variant
-
-        kept = 0
-        do k = 1, recipe_count
-            if (c_associated(recipes(k)%device, device)) then
-                do variant = 1, size(recipes(k)%twin)
-                    if (c_associated(recipes(k)%twin(variant))) &
-                        call sdl_release_gpu_graphics_pipeline(device, recipes(k)%twin(variant))
-                end do
-                if (c_associated(recipes(k)%field)) call sdl_release_gpu_graphics_pipeline(device, recipes(k)%field)
-            else
-                kept = kept + 1
-                if (kept /= k) recipes(kept) = recipes(k)
-            end if
-        end do
-        recipe_count = kept
-        if (kept == 0 .and. allocated(recipes)) deallocate(recipes)
-    end subroutine release_clip_twins
 
     ! Dritter Vertex-Buffer der Pipelines für Haut über Knochen: pro Vertex vier Gelenknummern und vier Gewichte.
     subroutine describe_skin_buffer(description, attributes)
@@ -1082,74 +871,6 @@ contains
         if (c_associated(fragment_shader)) call sdl_release_gpu_shader(device, fragment_shader)
     end function create_ribbon_pipeline
 
-    ! Ausgestanzte Sprites belegen wie deckende Modelle die Tiefe.
-    function create_atlas_pipeline(device, color_format, surface_format, depth_format, blend, samples, vertex_path) result(pipeline)
-        type(c_ptr), intent(in) :: device
-        integer(c_int), intent(in) :: color_format, surface_format, depth_format
-        integer, intent(in) :: blend, samples
-        character(len=*), optional, intent(in) :: vertex_path
-        character(:), allocatable :: source
-        type(c_ptr) :: pipeline
-
-        type(c_ptr) :: vertex_shader, fragment_shader
-        type(sdl_gpu_color_target_description), target :: color_targets(3)
-        type(sdl_gpu_graphics_pipeline_create_info) :: info
-
-        type(load_scope) :: load_watch
-
-        call load_enter(load_watch, LOAD_TIME_PIPELINES)
-        pipeline = c_null_ptr
-        source = "build/shaders/sprite.vert.spv"
-        if (present(vertex_path)) source = vertex_path
-        vertex_shader = load_shader(device, source, SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, &
-                                    num_storage_buffers=2)
-        if (samples > 1) then
-            fragment_shader = load_shader(device, "build/shaders/sprite_msaa.frag.spv", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 2)
-        else
-            fragment_shader = load_shader(device, "build/shaders/sprite.frag.spv", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 2)
-        end if
-        if (c_associated(vertex_shader) .and. c_associated(fragment_shader)) then
-            color_targets(1)%format = color_format
-            if (blend /= 0) then
-                associate (state => color_targets(1)%blend_state)
-                    state%enable_blend = .true._c_bool
-                    state%src_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE
-                    state%dst_color_blendfactor = merge(SDL_GPU_BLENDFACTOR_ONE, SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, blend == 2)
-                    state%color_blend_op = SDL_GPU_BLENDOP_ADD
-                    state%src_alpha_blendfactor = merge(SDL_GPU_BLENDFACTOR_ZERO, SDL_GPU_BLENDFACTOR_ONE, blend == 2)
-                    state%dst_alpha_blendfactor = state%dst_color_blendfactor
-                    state%alpha_blend_op = SDL_GPU_BLENDOP_ADD
-                end associate
-            end if
-            color_targets(2)%format = surface_format
-            color_targets(2)%blend_state%enable_color_write_mask = logical(blend /= 0,c_bool)
-            color_targets(2)%blend_state%color_write_mask = 0
-            info%vertex_shader = vertex_shader
-            info%fragment_shader = fragment_shader
-            info%primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST
-            info%rasterizer_state%fill_mode = SDL_GPU_FILLMODE_FILL
-            info%rasterizer_state%cull_mode = SDL_GPU_CULLMODE_NONE
-            info%rasterizer_state%enable_depth_clip = .true._c_bool
-            info%depth_stencil_state%compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL
-            info%depth_stencil_state%enable_depth_test = .true._c_bool
-            info%depth_stencil_state%enable_depth_write = logical(blend == 0,c_bool)
-            info%target_info%color_target_descriptions = c_loc(color_targets)
-            info%target_info%num_color_targets = 2
-            if (samples > 1) then
-                color_targets(2)%format = SURFACE_BITS_FORMAT
-                color_targets(3)%format = DEPTH_BITS_FORMAT
-                info%target_info%num_color_targets = 3
-                info%multisample_state%sample_count = sample_count_code(samples)
-            end if
-            info%target_info%depth_stencil_format = depth_format
-            info%target_info%has_depth_stencil_target = .true._c_bool
-            pipeline = sdl_create_gpu_graphics_pipeline(device, info)
-            if (.not. c_associated(pipeline)) print '(2a)', "SDL_CreateGPUGraphicsPipeline (Sprites): ", sdl_get_error()
-        end if
-        if (c_associated(vertex_shader)) call sdl_release_gpu_shader(device, vertex_shader)
-        if (c_associated(fragment_shader)) call sdl_release_gpu_shader(device, fragment_shader)
-    end function create_atlas_pipeline
-
     ! Pipeline für Decals: zeichnet die Rückseiten ihrer Quader ohne Tiefentest (so auch, wenn die Kamera im Quader
     ! steht) über das fertige Bild der Szene. multiply: Das Ergebnis wird mit dem Bild malgenommen (abdunkeln),
     ! sonst deckend darübergelegt. material wählt die Fassung mit Material (decals_material*, vier Sampler
@@ -1254,105 +975,6 @@ contains
         if (c_associated(vertex_shader)) call sdl_release_gpu_shader(device, vertex_shader)
         if (c_associated(fragment_shader)) call sdl_release_gpu_shader(device, fragment_shader)
     end function create_decal_pipeline
-
-    ! Pipeline für Wasser: ein Rechteck je Gewässer ohne Vertex-Buffer, über das Bild der Szene gemischt (Farbe
-    ! schon mit der Deckkraft malgenommen), ohne Tiefenziel: Der Fragment-Shader liest die Tiefe der Szene und
-    ! verwirft selbst, was verdeckt ist. Beide Seiten werden gezeichnet (die Kamera kann unter Wasser sein).
-    ! mesh: dasselbe für Teile eines Modells mit Wasser im Material, mit den Buffern der
-    ! Szene und mesh.vert (skinned: mit Haut) statt des Rechtecks; der Fragment-Shader ist water.frag mit WATER_MESH.
-    function create_water_pipeline(device, color_format, atmosphere, mesh, skinned) result(pipeline)
-        type(c_ptr), intent(in) :: device
-        integer(c_int), intent(in) :: color_format
-        logical, intent(in), optional :: atmosphere, mesh, skinned
-        logical :: air, netted, skin
-        type(c_ptr) :: pipeline
-
-        type(c_ptr) :: vertex_shader, fragment_shader
-        type(sdl_gpu_color_target_description), target :: color_targets(1)
-        type(sdl_gpu_vertex_buffer_description), target :: buffer_descriptions(3)
-        type(sdl_gpu_vertex_attribute), target :: attributes(6)
-        type(sdl_gpu_graphics_pipeline_create_info) :: info
-
-        type(load_scope) :: load_watch
-
-        call load_enter(load_watch, LOAD_TIME_PIPELINES)
-        air = .false.
-        if (present(atmosphere)) air = atmosphere
-        netted = .false.
-        if (present(mesh)) netted = mesh
-        skin = .false.
-        if (present(skinned)) skin = skinned .and. netted
-        pipeline = c_null_ptr
-        if (netted) then
-            vertex_shader = load_shader(device, merge("build/shaders/mesh_skinned.vert.spv", &
-                                                      "build/shaders/mesh.vert.spv        ", skin), &
-                                        SDL_GPU_SHADERSTAGE_VERTEX, 2, 0, num_storage_buffers=2)
-        else
-            vertex_shader = load_shader(device, "build/shaders/water.vert.spv", SDL_GPU_SHADERSTAGE_VERTEX, 2, 0)
-        end if
-        if (air) then
-        fragment_shader = load_shader(device, merge("build/shaders/atmosphere_water_mesh.frag.spv", &
-                                                    "build/shaders/atmosphere_water.frag.spv     ", netted), &
-                                      SDL_GPU_SHADERSTAGE_FRAGMENT, 3, 5, num_storage_buffers=2)
-        else
-        fragment_shader = load_shader(device, merge("build/shaders/water_mesh.frag.spv", &
-                                                    "build/shaders/water.frag.spv     ", netted), &
-                                      SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 3, num_storage_buffers=1)
-        end if
-        if (c_associated(vertex_shader) .and. c_associated(fragment_shader)) then
-            color_targets(1)%format = color_format
-            color_targets(1)%blend_state%enable_blend = .true._c_bool
-            color_targets(1)%blend_state%src_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE
-            color_targets(1)%blend_state%dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA
-            color_targets(1)%blend_state%src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO
-            color_targets(1)%blend_state%dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE
-            color_targets(1)%blend_state%color_blend_op = SDL_GPU_BLENDOP_ADD
-            color_targets(1)%blend_state%alpha_blend_op = SDL_GPU_BLENDOP_ADD
-            info%vertex_shader = vertex_shader
-            info%fragment_shader = fragment_shader
-            if (netted) then
-                ! Dieselben Buffer wie beim Zeichnen der Szene (wie create_stencil_pipeline).
-                buffer_descriptions(1)%slot = 0
-                buffer_descriptions(1)%pitch = int(FLOATS_PER_VERTEX * FLOAT_BYTES, uint32)
-                buffer_descriptions(1)%input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX
-                attributes(1)%location = 0
-                attributes(1)%format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3
-                attributes(1)%offset = 0
-                attributes(2)%location = 1
-                attributes(2)%format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3
-                attributes(2)%offset = int(3 * FLOAT_BYTES, uint32)
-                attributes(3)%location = 2
-                attributes(3)%format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2
-                attributes(3)%offset = int(6 * FLOAT_BYTES, uint32)
-                buffer_descriptions(2)%slot = 1
-                buffer_descriptions(2)%pitch = int(INSTANCE_BYTES, uint32)
-                buffer_descriptions(2)%input_rate = SDL_GPU_VERTEXINPUTRATE_INSTANCE
-                attributes(4)%location = 3
-                attributes(4)%buffer_slot = 1
-                attributes(4)%format = SDL_GPU_VERTEXELEMENTFORMAT_UINT
-                attributes(4)%offset = 0
-                if (skin) call describe_skin_buffer(buffer_descriptions(3), attributes(5:6))
-                info%vertex_input_state%vertex_buffer_descriptions = c_loc(buffer_descriptions)
-                info%vertex_input_state%num_vertex_buffers = merge(3_uint32, 2_uint32, skin)
-                info%vertex_input_state%vertex_attributes = c_loc(attributes)
-                info%vertex_input_state%num_vertex_attributes = merge(6_uint32, 4_uint32, skin)
-            end if
-            info%primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST
-            info%rasterizer_state%fill_mode = SDL_GPU_FILLMODE_FILL
-            info%rasterizer_state%cull_mode = SDL_GPU_CULLMODE_NONE
-            info%rasterizer_state%front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE
-            info%rasterizer_state%enable_depth_clip = .true._c_bool
-            info%depth_stencil_state%enable_depth_test = .false._c_bool
-            info%depth_stencil_state%enable_depth_write = .false._c_bool
-            info%target_info%color_target_descriptions = c_loc(color_targets)
-            info%target_info%num_color_targets = 1
-            info%target_info%has_depth_stencil_target = .false._c_bool
-            pipeline = sdl_create_gpu_graphics_pipeline(device, info)
-            if (.not. c_associated(pipeline)) print '(2a)', "SDL_CreateGPUGraphicsPipeline (Wasser): ", sdl_get_error()
-        end if
-        if (c_associated(vertex_shader)) call sdl_release_gpu_shader(device, vertex_shader)
-        if (c_associated(fragment_shader)) call sdl_release_gpu_shader(device, fragment_shader)
-    end function create_water_pipeline
 
     ! Pipeline, die nur die Tiefe aus Sicht der Sonne schreibt; skinned wie bei create_pipeline. cutout: für
     ! ausgestanzte Materialien, liest die Deckkraft aus dem Bild (nicht zusammen mit skinned). material_uvs: das
