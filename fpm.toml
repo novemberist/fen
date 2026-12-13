@@ -5,11 +5,16 @@ version = "0.1.0"
 auto-executables = false
 # Jedes Programm unter test/ ist ein Modultest, ohne eigenen Eintrag.
 auto-tests = true
+link = ["SDL3", "luajit-5.1"]
 
 [fortran]
 implicit-typing = false
 implicit-external = false
 source-form = "free"
+
+[dependencies]
+# Auf einen geprüften Stand festgelegt.
+fortran-sdl3 = { git = "https://github.com/interkosmos/fortran-sdl3", rev = "baf13f3959e076a9817b0a9fefecc0bc2e1126de" }
 
 [[executable]]
 name = "fen"

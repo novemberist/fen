@@ -13,7 +13,8 @@ export LC_ALL=C
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 out=build/check
-mkdir -p "$out"
+# Modultests und Gruppen legen Zwischenstände in build/tmp ab; ein frischer Klon hat es noch nicht.
+mkdir -p "$out" build/tmp
 stage="${1:-full}"
 groups=()
 case "$stage" in
