@@ -1,0 +1,386 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "fortran-game-engine tools/make_specular_model.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "name": "Kugeln",
+   "mesh": 0
+  }
+ ],
+ "meshes": [
+  {
+   "name": "Kugeln",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6
+     },
+     "indices": 7,
+     "material": 1
+    },
+    {
+     "attributes": {
+      "POSITION": 8,
+      "NORMAL": 9,
+      "TEXCOORD_0": 10
+     },
+     "indices": 11,
+     "material": 2
+    },
+    {
+     "attributes": {
+      "POSITION": 12,
+      "NORMAL": 13,
+      "TEXCOORD_0": 14
+     },
+     "indices": 15,
+     "material": 3
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "Voll",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.045,
+     0.03,
+     0.021,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45
+   },
+   "extensions": {
+    "KHR_materials_specular": {
+     "specularFactor": 1.0
+    }
+   }
+  },
+  {
+   "name": "Halb",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.045,
+     0.03,
+     0.021,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45
+   },
+   "extensions": {
+    "KHR_materials_specular": {
+     "specularFactor": 0.5
+    }
+   }
+  },
+  {
+   "name": "Ohne",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.045,
+     0.03,
+     0.021,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45
+   },
+   "extensions": {
+    "KHR_materials_specular": {
+     "specularFactor": 0.0
+    }
+   }
+  },
+  {
+   "name": "Farbig",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.045,
+     0.03,
+     0.021,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.45
+   },
+   "extensions": {
+    "KHR_materials_specular": {
+     "specularColorFactor": [
+      3.0,
+      1.0,
+      0.25
+     ]
+    }
+   }
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 861,
+   "type": "VEC3",
+   "min": [
+    -4.3,
+    0.0,
+    -1.0
+   ],
+   "max": [
+    -2.3,
+    2.0,
+    1.0
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 861,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 861,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 4800,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 861,
+   "type": "VEC3",
+   "min": [
+    -2.0999999999999996,
+    0.0,
+    -1.0
+   ],
+   "max": [
+    -0.09999999999999964,
+    2.0,
+    1.0
+   ]
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 861,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 861,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5123,
+   "count": 4800,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5126,
+   "count": 861,
+   "type": "VEC3",
+   "min": [
+    0.10000000000000053,
+    0.0,
+    -1.0
+   ],
+   "max": [
+    2.1000000000000005,
+    2.0,
+    1.0
+   ]
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5126,
+   "count": 861,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 10,
+   "componentType": 5126,
+   "count": 861,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 11,
+   "componentType": 5123,
+   "count": 4800,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 12,
+   "componentType": 5126,
+   "count": 861,
+   "type": "VEC3",
+   "min": [
+    2.3000000000000007,
+    0.0,
+    -1.0
+   ],
+   "max": [
+    4.300000000000001,
+    2.0,
+    1.0
+   ]
+  },
+  {
+   "bufferView": 13,
+   "componentType": 5126,
+   "count": 861,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 14,
+   "componentType": 5126,
+   "count": 861,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 15,
+   "componentType": 5123,
+   "count": 4800,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 10332,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 10332,
+   "byteLength": 10332,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 20664,
+   "byteLength": 6888,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 27552,
+   "byteLength": 9600,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 37152,
+   "byteLength": 10332,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 47484,
+   "byteLength": 10332,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 57816,
+   "byteLength": 6888,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 64704,
+   "byteLength": 9600,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 74304,
+   "byteLength": 10332,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 84636,
+   "byteLength": 10332,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 94968,
+   "byteLength": 6888,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 101856,
+   "byteLength": 9600,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 111456,
+   "byteLength": 10332,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 121788,
+   "byteLength": 10332,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 132120,
+   "byteLength": 6888,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 139008,
+   "byteLength": 9600,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "speculars.bin",
+   "byteLength": 148608
+  }
+ ],
+ "extensionsUsed": [
+  "KHR_materials_specular"
+ ]
+}

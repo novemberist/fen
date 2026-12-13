@@ -5,7 +5,7 @@ version = "0.1.0"
 auto-executables = false
 # Jedes Programm unter test/ ist ein Modultest, ohne eigenen Eintrag.
 auto-tests = true
-link = ["SDL3", "luajit-5.1"]
+link = ["SDL3", "SDL3_image", "luajit-5.1"]
 
 [fortran]
 implicit-typing = false

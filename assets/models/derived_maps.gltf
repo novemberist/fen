@@ -1,0 +1,138 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "fortran-game-engine make_derived_model.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "name": "Fehlend",
+   "mesh": 0,
+   "translation": [
+    0.0,
+    0,
+    0
+   ]
+  }
+ ],
+ "meshes": [
+  {
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "Fehlend",
+   "pbrMetallicRoughness": {
+    "metallicFactor": 0,
+    "roughnessFactor": 0.8,
+    "baseColorTexture": {
+     "index": 0
+    }
+   }
+  }
+ ],
+ "textures": [
+  {
+   "source": 0
+  },
+  {
+   "source": 1
+  },
+  {
+   "source": 2
+  }
+ ],
+ "images": [
+  {
+   "uri": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAACOElEQVR4nO1awUpDMRDMl3j3CwRFFJQigqilVNFii+ChoCIWe6iClR689OJB0INexIsIfmJkAgltoaRmfR3C20MIm5fNLPuSzG4Ss7S4YMtcDNsAdgkOeO8e2I/ekf28O3Y15Oerqh22d+zgdMv2Ghv25nDdduprroaMdnxHv1R9Nn5wADq/XNfsa6fmashPF3tugMezbde536rY+2bF1ZDRju/ol6rPxg8OQEdGYeMHBxTl4Zg+Gz84oKg1FtNn4wcHQOmyumrP91dcDRmexADwGJS++if2+6Hpashox3f0S9Vn4wcHwHNQbu8uuxoyphMGwLSB56D8M2i5GjLa8R39UvXZ+DoD2GuQja8swOZhNr5GguxYnI0fHFDULhvTZ+NrOsw2gF1M7mtYim9y38Wl+CZ3HpfiG+kf8gbkGkkav0ZuG5tjawTy6Bp969bH1hjk0Vh+Uv+vazymP4k/mUuk6hspz3oDcs0mnQNyzuel+DoDZt0DYvm8dA+Qniek4isLsHmYja+RYIznY3uEN2Aaz0p5PqYvxTfSXdobkOt5gqbDbAPYZeYzwaJ4flZ8fR+g7wOKKXoz5A1IPQ+Q7hHT8P8rTojp6+2wNyDXfF6KrzPAG6DvA8rOAqWPA0ofCaaeB0h5ehr+vM4T9H0AOx1lF3WAlGf9QPo+IFMW0XsB6R/yBuQaSc7tfUBRPC/F19vhYeb5vBRfZ4CUp70BuZ4nKAuweZiNr5FgjOdjcYI3QN8HZHqe8Au7hOCu6o12MAAAAABJRU5ErkJggg=="
+  },
+  {
+   "uri": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaPj/HwAGggL/s75RMwAAAABJRU5ErkJggg=="
+  },
+  {
+   "uri": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4v5PhPwAHKwK4ORJ+2wAAAABJRU5ErkJggg=="
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "data:application/octet-stream;base64,AACAvwAAgL8AAAAAAACAPwAAgL8AAAAAAACAPwAAgD8AAAAAAACAvwAAgD8AAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAEAAAABAAAAAQAAAAEAAAAAAAAAAAAAAAAAAAAEAAgAAAAIAAwA=",
+   "byteLength": 140
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 48
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 48,
+   "byteLength": 48
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 96,
+   "byteLength": 32
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 128,
+   "byteLength": 12
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC3",
+   "min": [
+    -1,
+    -1,
+    0
+   ],
+   "max": [
+    1,
+    1,
+    0
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 6,
+   "type": "SCALAR"
+  }
+ ]
+}

@@ -1,0 +1,146 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "fortran-game-engine tools/make_lightmap_model.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "name": "Raum",
+   "mesh": 0
+  }
+ ],
+ "meshes": [
+  {
+   "name": "Raum",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "TEXCOORD_1": 3
+     },
+     "indices": 4,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "Raum",
+   "extras": {
+    "lightmap": {
+     "index": 1
+    },
+    "lightmap_scale": 2.0
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9
+   }
+  }
+ ],
+ "textures": [
+  {
+   "source": 0
+  },
+  {
+   "source": 1
+  }
+ ],
+ "images": [
+  {
+   "uri": "uv_grid.png"
+  },
+  {
+   "uri": "lit_room_light.png"
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "lit_room.bin",
+   "byteLength": 1376
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 384
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 384,
+   "byteLength": 384
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 768,
+   "byteLength": 256
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 1024,
+   "byteLength": 256
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 1280,
+   "byteLength": 96
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 32,
+   "type": "VEC3",
+   "min": [
+    -4,
+    0,
+    -4
+   ],
+   "max": [
+    4,
+    3,
+    4
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 32,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 32,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 32,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 48,
+   "type": "SCALAR"
+  }
+ ]
+}

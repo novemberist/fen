@@ -1,0 +1,309 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "fortran-game-engine tools/make_morph_models.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "name": "Kugel",
+   "mesh": 0
+  }
+ ],
+ "meshes": [
+  {
+   "name": "Kugel",
+   "weights": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "extras": {
+    "targetNames": [
+     "Bauch",
+     "Spitze",
+     "Platt"
+    ]
+   },
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "COLOR_0": 2
+     },
+     "indices": 3,
+     "material": 0,
+     "targets": [
+      {
+       "POSITION": 4
+      },
+      {
+       "POSITION": 5
+      },
+      {
+       "POSITION": 6,
+       "NORMAL": 7
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "Kugel",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5
+   }
+  }
+ ],
+ "animations": [
+  {
+   "name": "Atmen",
+   "samplers": [
+    {
+     "input": 8,
+     "output": 9,
+     "interpolation": "LINEAR"
+    }
+   ],
+   "channels": [
+    {
+     "sampler": 0,
+     "target": {
+      "node": 0,
+      "path": "weights"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Wachsen",
+   "samplers": [
+    {
+     "input": 10,
+     "output": 11,
+     "interpolation": "LINEAR"
+    }
+   ],
+   "channels": [
+    {
+     "sampler": 0,
+     "target": {
+      "node": 0,
+      "path": "weights"
+     }
+    }
+   ]
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "morphs.bin",
+   "byteLength": 78628
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 9900
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 9900,
+   "byteLength": 9900
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 19800,
+   "byteLength": 9900
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 29700,
+   "byteLength": 9216
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 38916,
+   "byteLength": 9900
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 48816,
+   "byteLength": 9900
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 58716,
+   "byteLength": 9900
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 68616,
+   "byteLength": 9900
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 78516,
+   "byteLength": 12
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 78528,
+   "byteLength": 36
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 78564,
+   "byteLength": 16
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 78580,
+   "byteLength": 48
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 825,
+   "type": "VEC3",
+   "min": [
+    -1.0,
+    -1.0,
+    -1.0
+   ],
+   "max": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 825,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 825,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 4608,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 825,
+   "type": "VEC3",
+   "min": [
+    -0.8,
+    0.0,
+    -0.8
+   ],
+   "max": [
+    0.8,
+    0.0,
+    0.8
+   ]
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 825,
+   "type": "VEC3",
+   "min": [
+    -0.19158012019000092,
+    0.0,
+    -0.19158012019000092
+   ],
+   "max": [
+    0.19158012019000092,
+    1.5,
+    0.19158012019000092
+   ]
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 825,
+   "type": "VEC3",
+   "min": [
+    -0.5,
+    -0.75,
+    -0.5
+   ],
+   "max": [
+    0.5,
+    0.75,
+    0.5
+   ]
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 825,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5126,
+   "count": 3,
+   "type": "SCALAR",
+   "min": [
+    0.0
+   ],
+   "max": [
+    2.0
+   ]
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5126,
+   "count": 9,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 10,
+   "componentType": 5126,
+   "count": 4,
+   "type": "SCALAR",
+   "min": [
+    0.0
+   ],
+   "max": [
+    3.0
+   ]
+  },
+  {
+   "bufferView": 11,
+   "componentType": 5126,
+   "count": 12,
+   "type": "SCALAR"
+  }
+ ]
+}
