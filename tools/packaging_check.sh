@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prüft ein Quellarchiv aus tools/release.sh vor der Veröffentlichung in frischen Podman-Containern; nicht im
-# Prüflauf. Lädt die Basisbilder, Pakete aus den Paketquellen und fortran-fpm aus dem AUR.
+# Prüflauf. Lädt die Basisbilder, Pakete aus den Paketquellen und fortran-fpm aus dem AUR und dem COPR mostlygames/fortran-fpm.
 #   tools/packaging_check.sh [--name präfix] build/release/fen-<version>.tar.gz [fedora] [arch]
 # Je System: Bauabhängigkeiten nach Spec bzw. .SRCINFO in einen Container, als Zwischenbild festgehalten; darin der Bau
 # (rpmbuild bzw. makepkg) mit --network none; dann Installation in einem frischen Container und als Benutzer ohne root:
@@ -24,6 +24,8 @@ version="${name#fen-}"
 [[ "$name" =~ ^fen-[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ -f "$archive" ] || { echo "Kein Archiv fen-x.y.z.tar.gz: $archive" >&2; exit 2; }
 FEDORA_IMAGE=registry.fedoraproject.org/fedora:45
 ARCH_IMAGE=docker.io/library/archlinux:latest
+# Zusatzquelle für fortran-fpm (Fedora hat es nicht); dieselbe wie im COPR-Projekt von Fen (docs/intern/verteilung.md).
+FPM_COPR=mostlygames/fortran-fpm
 id="$prefix-$$"
 results="$PWD/build/tmp/packaging_check.$prefix"
 summary="$results.log"
@@ -109,32 +111,25 @@ check_fedora() {
     cp "$archive" "$out/"
     tar -xzOf "$archive" "$name/packaging/rpm/fen.spec" > "$out/fen.spec"
     write_user_test "$out"
-    # fortran-fpm liegt nicht in den Paketquellen von Fedora (COPR braucht dafür eine Zusatzquelle): Fehlt es dort,
-    # setzt die Prüfung fpm des Rechners ein und baut mit rpmbuild --nodeps; jede andere fehlende Bauabhängigkeit
-    # bleibt ein Fehler.
-    command -v fpm > /dev/null || { say "  FEHLER: fpm fehlt auf dem Rechner (Ersatz für fortran-fpm, das Fedora nicht hat)"; return 1; }
-    cp "$(command -v fpm)" "$out/fpm.host"
+    # fortran-fpm liegt nicht in den Paketquellen von Fedora: Es kommt aus dem COPR $FPM_COPR, der Zusatzquelle des
+    # COPR-Projekts von Fen. Jede fehlende Bauabhängigkeit ist ein Fehler.
     start=$SECONDS
     box fedora-deps 1800 -v "$out:/work:Z" "$FEDORA_IMAGE" bash -euc '
         dnf -y install rpm-build dnf5-plugins
+        dnf -y copr enable '"$FPM_COPR"'
         dnf -y builddep --skip-unavailable /work/fen.spec
         missing=$(rpmspec -q --buildrequires /work/fen.spec | while read -r wanted; do
             rpm -q --whatprovides "$wanted" > /dev/null || echo "$wanted"; done)
         echo "Fehlende Bauabhängigkeiten: ${missing:-keine}"
-        case "$missing" in
-            "") ;;
-            fortran-fpm) install -m 755 /work/fpm.host /usr/local/bin/fpm; touch /work/fpm_from_host ;;
-            *) exit 1 ;;
-        esac' > "$out/deps.log" 2>&1 || { tail -20 "$out/deps.log"; return 1; }
+        [ -z "$missing" ]' > "$out/deps.log" 2>&1 || { tail -20 "$out/deps.log"; return 1; }
     podman commit -q "$id-fedora-deps" "localhost/$id-fedora-build" > /dev/null || return 1
     images+=("localhost/$id-fedora-build")
     podman rm "$id-fedora-deps" > /dev/null
     say "  Bauabhängigkeiten: $((SECONDS - start)) s"
-    [ ! -e "$out/fpm_from_host" ] || say "  HINWEIS: fortran-fpm nicht in Fedora; fpm des Rechners, rpmbuild --nodeps"
     start=$SECONDS
     box fedora-build 3600 --rm --network none -v "$out:/work:Z" "localhost/$id-fedora-build" bash -euc "
         mkdir -p /root/rpmbuild/SOURCES && cp /work/$name.tar.gz /root/rpmbuild/SOURCES/
-        rpmbuild -ba \$([ ! -e /work/fpm_from_host ] || echo --nodeps) /work/fen.spec
+        rpmbuild -ba /work/fen.spec
         cp /root/rpmbuild/RPMS/x86_64/fen-*.rpm /root/rpmbuild/SRPMS/fen-*.rpm /work/" > "$out/build.log" 2>&1 \
         || { tail -30 "$out/build.log"; return 1; }
     say "  rpmbuild ohne Netz: $((SECONDS - start)) s, $(cd "$out" && ls fen-*.rpm | tr '\n' ' ')"

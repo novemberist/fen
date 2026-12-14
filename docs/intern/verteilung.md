@@ -51,10 +51,9 @@ PKGBUILD und `.SRCINFO` `SKIP`; die Prüfsumme des Archivs setzt `release.sh` in
 - `packaging/arch/PKGBUILD`: `arch=(x86_64)`, `options=('!debug')`, depends `sdl3 sdl3_image luajit lua python
   gcc-libs vulkan-icd-loader`, optdepends `vulkan-driver`, makedepends `gcc-fortran shaderc fennel python
   fortran-fpm` (`fortran-fpm` aus dem AUR); `package()` nimmt mit `--program` das Programm aus `build()`.
-- `fortran-fpm` liegt nicht in den Paketquellen von Fedora (nur in einem fremden COPR): Das COPR-Projekt braucht
-  dafür eine Zusatzquelle oder baut `fortran-fpm` selbst mit. `packaging_check.sh` setzt in dem Fall `fpm` des
-  Rechners ein und baut mit `rpmbuild --nodeps` (Zeile `HINWEIS` im Ergebnis); jede andere fehlende Bauabhängigkeit
-  bleibt ein Fehler.
+- `fortran-fpm` liegt nicht in den Paketquellen von Fedora, sondern im eigenen COPR `mostlygames/fortran-fpm`: Das
+  COPR-Projekt von Fen nimmt es als Zusatzquelle der Bauumgebung, `packaging_check.sh` ebenso (`FPM_COPR`); jede
+  fehlende Bauabhängigkeit ist ein Fehler.
 - Arch: `fennel` gehört zu Lua 5.4 (`/usr/share/lua/5.4`), `lua` ist neuer; das PKGBUILD setzt deshalb `LUA_PATH`.
   Das gfortran von Arch exportiert private `bind(C)`-Prozeduren nicht: `tools/gen_script_api.py` erklärt jede
   `engine_*`-Funktion ausdrücklich `public` (sonst „undefined symbol“ beim Start).
@@ -106,18 +105,15 @@ cp build/release/aur/PKGBUILD build/release/aur/.SRCINFO build/release/aur-repo/
 git -C build/release/aur-repo commit -am "X-1" && git -C build/release/aur-repo push
 ```
 
-**COPR-Projekt und `fortran-fpm` (offen, Weg noch nicht gewählt):** Fedora hat `fortran-fpm` nicht; ohne Quelle dafür
-scheitert jeder COPR-Bau an der Bauabhängigkeit. Zwei Wege:
+**COPR-Projekt (einmal):** Konto `mostlygames`; `fortran-fpm` kommt aus dem eigenen COPR `mostlygames/fortran-fpm`
+(Fedora hat es nicht), als Zusatzquelle der Bauumgebung:
 
 ```bash
-# a) Fremdes COPR als Zusatzquelle der Bauumgebung (hängt an dessen Pflege und Zielfassungen)
 copr-cli create fen --chroot fedora-44-x86_64 --chroot fedora-45-x86_64 --chroot fedora-rawhide-x86_64 \
     --repo 'copr://mostlygames/fortran-fpm'
-# b) fortran-fpm im eigenen Projekt mitbauen (eigene Spec oder SRPM von fortran-fpm, einmal je neuer fpm-Fassung)
-copr-cli create fen --chroot fedora-44-x86_64 --chroot fedora-45-x86_64 --chroot fedora-rawhide-x86_64
-copr-cli build fen <fortran-fpm-…src.rpm>     # vor dem ersten Bau von fen, danach wie oben
 ```
 
-Bei a und b kommt `fortran-fpm` nur in die Bauumgebung; Nutzer des Pakets brauchen es nicht. `fennel` hat Fedora; eine
+Jede Zielfassung von Fen braucht dort einen Bau von `fortran-fpm`; eine neue Fedora-Fassung zuerst im fpm-Projekt
+einschalten. `fortran-fpm` kommt nur in die Bauumgebung; Nutzer des Pakets brauchen es nicht. `fennel` hat Fedora; eine
 Zielfassung ohne es fällt weg. Im AUR hängt `fen` an `fortran-fpm` aus dem AUR (Helfer wie `yay` lösen das; `makepkg`
 von Hand braucht es vorher).

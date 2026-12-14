@@ -45,7 +45,7 @@ Mit der ersten veröffentlichten Fassung kommt Fen als Paket für Fedora (COPR) 
 es diese Quellen noch nicht.
 
 ```bash
-sudo dnf copr enable <konto>/fen && sudo dnf install fen       # Fedora; <konto> steht mit der Veröffentlichung fest
+sudo dnf copr enable mostlygames/fen && sudo dnf install fen   # Fedora
 yay -S fen                                                     # Arch Linux, mit einem AUR-Helfer
 ```
 
