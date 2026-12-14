@@ -9,6 +9,49 @@ submodule (renderer) renderer_shadows
 
 contains
 
+    ! Je Auftrag mit Programm der Maske seine Schattenpipeline (specials, c_null_ptr: Interpreter). draw_shadow_map und
+    ! prepare_frame rufen es mit derselben Szene in derselben Reihenfolge.
+    module subroutine shadow_mask_pipelines(self, scene, specials)
+        class(scene_renderer), intent(inout) :: self
+        type(frame_scene), intent(in) :: scene
+        type(c_ptr), allocatable, intent(out) :: specials(:)
+
+        integer :: i, made, pooled
+        integer(int64) :: started, finished, rate
+        real(c_double) :: seconds, longest
+
+        ! Je Struktur der Maske eine spezialisierte Pipeline aus dem Vorrat (shadow_special_of);
+        ! die zwei Pipelines des Interpreters erst, wenn ein Auftrag keine bekommt.
+        allocate (specials(size(scene%shadow_batches)))
+        specials = c_null_ptr
+        made = 0
+        seconds = 0.0_c_double
+        longest = 0.0_c_double
+        call system_clock(count_rate=rate)
+        do i = 1, size(scene%shadow_batches)
+            if (scene%shadow_batches(i)%uv_program(9) == 0) cycle
+            if (scene%shadow_batches(i)%transparent .or. scene%shadow_batches(i)%index_count == 0) cycle
+            pooled = self%uv_special_count
+            call system_clock(started)
+            specials(i) = shadow_special_of(self, scene, scene%shadow_batches(i))
+            if (self%uv_special_count > pooled) then
+                call system_clock(finished)
+                made = made + 1
+                seconds = seconds + real(finished - started, c_double) / real(rate, c_double)
+                longest = max(longest, real(finished - started, c_double) / real(rate, c_double))
+            end if
+            if (c_associated(specials(i)) .or. self%mask_shadow_tried) cycle
+            self%mask_shadow_tried = .true.
+            self%mask_shadow_pipelines(1) = create_shadow_pipeline(self%device, self%shadow_format, skinned=.false., &
+                                                                   cutout=.false., mask=.true.)
+            self%mask_shadow_pipelines(2) = create_shadow_pipeline(self%device, self%shadow_format, skinned=.true., &
+                                                                   cutout=.false., mask=.true.)
+        end do
+        if (made > 0) print '(a, i0, a, f0.1, a, f0.1, a, i0, a)', 'Schatten: ', made, &
+            ' spezialisierte Pipelines der Maske angelegt (', 1000 * seconds, ' ms, längste ', 1000 * longest, &
+            ' ms; zusammen ', self%uv_special_count, ')'
+    end subroutine shadow_mask_pipelines
+
     ! Zeichnet die Tiefe der Szene aus Sicht der Sonne in die Schattenkarte. Durchsichtiges wirft keinen Schatten.
     module subroutine draw_shadow_map(self, command_buffer, scene)
         class(scene_renderer), intent(inout) :: self
@@ -35,9 +78,6 @@ contains
         ! gebundene.
         type(c_ptr), allocatable :: specials(:)
         type(c_ptr) :: bound_special
-        integer :: made, pooled
-        integer(int64) :: started, finished, rate
-        real(c_double) :: seconds, longest
         integer :: i, cascade, wanted, bound, first, listed
         ! Was zuletzt gebunden wurde: Gebunden wird nur bei Wechsel. fresh: Seit dem letzten Wechsel der Pipeline ist
         ! noch nichts gebunden.
@@ -55,36 +95,7 @@ contains
         if (masks) then
             if (self%uv_program_version /= scene%uv_program_version) call upload_uv_programs(self, scene)
             call upload_shadow_params()
-            ! Je Struktur der Maske eine spezialisierte Pipeline aus dem Vorrat (shadow_special_of);
-            ! die zwei Pipelines des Interpreters erst, wenn ein Auftrag keine bekommt.
-            allocate (specials(size(scene%shadow_batches)))
-            specials = c_null_ptr
-            made = 0
-            seconds = 0.0_c_double
-            longest = 0.0_c_double
-            call system_clock(count_rate=rate)
-            do i = 1, size(scene%shadow_batches)
-                if (scene%shadow_batches(i)%uv_program(9) == 0) cycle
-                if (scene%shadow_batches(i)%transparent .or. scene%shadow_batches(i)%index_count == 0) cycle
-                pooled = self%uv_special_count
-                call system_clock(started)
-                specials(i) = shadow_special_of(self, scene, scene%shadow_batches(i))
-                if (self%uv_special_count > pooled) then
-                    call system_clock(finished)
-                    made = made + 1
-                    seconds = seconds + real(finished - started, c_double) / real(rate, c_double)
-                    longest = max(longest, real(finished - started, c_double) / real(rate, c_double))
-                end if
-                if (c_associated(specials(i)) .or. self%mask_shadow_tried) cycle
-                self%mask_shadow_tried = .true.
-                self%mask_shadow_pipelines(1) = create_shadow_pipeline(self%device, self%shadow_format, skinned=.false., &
-                                                                       cutout=.false., mask=.true.)
-                self%mask_shadow_pipelines(2) = create_shadow_pipeline(self%device, self%shadow_format, skinned=.true., &
-                                                                       cutout=.false., mask=.true.)
-            end do
-            if (made > 0) print '(a, i0, a, f0.1, a, f0.1, a, i0, a)', 'Schatten: ', made, &
-                ' spezialisierte Pipelines der Maske angelegt (', 1000 * seconds, ' ms, längste ', 1000 * longest, &
-                ' ms; zusammen ', self%uv_special_count, ')'
+            call shadow_mask_pipelines(self, scene, specials)
         end if
         bound_special = c_null_ptr
 

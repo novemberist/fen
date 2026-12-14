@@ -79,8 +79,26 @@ contains
             ok = c_associated(self%msaa_packed)
         end if
 
-        ! Was jedes Bild mit mehreren Abtastungen braucht, entsteht gleich: Abschluss, Deckendes ohne und mit Haut.
-        if (ok .and. .not. c_associated(self%msaa_settle_pipeline)) then
+        if (ok) ok = msaa_pipelines(self, device)
+        if (ok) return
+
+        print '(a, i0, 2a)', "Mehrfachabtastung: Ziele oder Pipelines mit ", self%samples, &
+            " Abtastungen nicht anlegbar; es bleibt bei einer Abtastung: ", sdl_get_error()
+        self%failed_samples = self%samples
+        self%samples = 1
+        self%target_samples = 1
+        multisampling_samples = 1
+        call release_msaa(self, device, .true.)
+    end subroutine ensure_msaa_targets
+
+    ! Was jedes Bild mit mehreren Abtastungen braucht, entsteht gleich: Abschluss, Deckendes ohne und mit Haut.
+    function msaa_pipelines(self, device) result(ok)
+        class(scene_renderer), intent(inout) :: self
+        type(c_ptr), intent(in) :: device
+        logical :: ok
+
+        ok = .true.
+        if (.not. c_associated(self%msaa_settle_pipeline)) then
             self%msaa_settle_pipeline = create_screen_pipeline(device, "build/shaders/msaa_settle.frag.spv", SCENE_FORMAT, &
                 self%depth_format, samplers=0, uniform_buffers=0, storage_textures=2, writes_depth=.true.)
             ok = c_associated(self%msaa_settle_pipeline)
@@ -92,16 +110,22 @@ contains
             ok = c_associated(self%msaa_unpack_pipeline)
         end if
         if (ok) ok = c_associated(msaa_basic_of(self, 1)) .and. c_associated(msaa_basic_of(self, 2))
-        if (ok) return
+    end function msaa_pipelines
 
-        print '(a, i0, 2a)', "Mehrfachabtastung: Ziele oder Pipelines mit ", self%samples, &
-            " Abtastungen nicht anlegbar; es bleibt bei einer Abtastung: ", sdl_get_error()
-        self%failed_samples = self%samples
-        self%samples = 1
-        self%target_samples = 1
-        multisampling_samples = 1
-        call release_msaa(self, device, .true.)
-    end subroutine ensure_msaa_targets
+    ! Vor dem Bild (prepare_frame): stellt die Pipelines auf die gewünschte Zahl von Abtastungen um, wie es
+    ! ensure_msaa_targets im Bild täte, und legt die gemeinsamen an. Die Ziele (Größe des Bildes) entstehen weiter dort;
+    ! weil msaa_made dabei auf 1 fällt, legt ensure_depth_texture sie im Bild an. Scheitert es, entscheidet das Bild.
+    module subroutine prepare_msaa(self)
+        class(scene_renderer), intent(inout) :: self
+
+        logical :: ok
+
+        if (self%samples /= self%target_samples) then
+            call release_msaa(self, self%device, .true.)
+            self%target_samples = self%samples
+        end if
+        if (self%samples > 1) ok = msaa_pipelines(self, self%device)
+    end subroutine prepare_msaa
 
     module subroutine release_msaa(self, device, pipelines)
         class(scene_renderer), intent(inout) :: self

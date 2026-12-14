@@ -92,6 +92,7 @@ module occlusion_cortao
     contains
         procedure :: configure
         procedure :: available
+        procedure :: prepare
         procedure :: run
         procedure :: swap_targets
         procedure :: release_targets
@@ -116,6 +117,13 @@ contains
 
         on = c_associated(self%device) .and. .not. self%failed
     end function available
+
+    ! Lädt die Kernels vor dem ersten Bild mit Verdeckung (post, prepare_pipelines); run tut es sonst selbst.
+    subroutine prepare(self)
+        class(cortao_occlusion), intent(inout) :: self
+
+        if (self%available() .and. .not. self%loaded) call load_all(self)
+    end subroutine prepare
 
     ! Rechnet die Verdeckung für die Welt (Tiefe und Oberfläche, width × height Bildpunkte der Szene) in den
     ! Befehlspuffer und liefert die Textur, die tonemap.frag lesen soll (c_null_ptr, wenn es nicht ging: dann bleibt

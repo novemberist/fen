@@ -278,6 +278,31 @@ contains
         pipeline = self%decal_material_pipelines(a, b)
     end function decal_material_pipeline
 
+    ! Die Pipelines der Decals dieser Szene schon vor dem Bild (prepare_frame): die der Schichten, wenn es Schichten
+    ! gibt und layered sie zulässt (keine Bühne), und die der Materialdecals wie in draw_scene.
+    module subroutine prepare_decal_pipelines(self, scene, use_air, layered)
+        class(scene_renderer), intent(inout) :: self
+        type(frame_scene), intent(in) :: scene
+        logical, intent(in) :: use_air, layered
+
+        type(c_ptr) :: pipeline
+        logical :: layers
+        integer :: group
+
+        if (.not. associated(scene%decal_groups)) return
+        if (scene%decal_count <= 0) return
+        layers = layered .and. any(scene%decal_groups%layers .and. scene%decal_groups%count > 0)
+        if (layers) layers = ensure_pipelines(self)
+        do group = 1, size(scene%decal_groups)
+            associate (g => scene%decal_groups(group))
+                if (g%count <= 0 .or. .not. c_associated(g%texture)) cycle
+                if (g%layers .and. layers .and. .not. g%glow) cycle
+                if (g%material) pipeline = decal_material_pipeline(self, g%multiply .and. .not. (g%layers .and. layers), &
+                                                                   use_air)
+            end associate
+        end do
+    end subroutine prepare_decal_pipelines
+
     ! Pipelines der Schichten und der Tiefe vorweg; einmal versucht, danach bleibt es dabei.
     function ensure_pipelines(self) result(ok)
         class(scene_renderer), intent(inout) :: self

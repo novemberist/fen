@@ -23,6 +23,7 @@ module atmosphere
         logical :: failed = .false.
     contains
         procedure :: prepare
+        procedure :: prepare_resources
         procedure :: release
     end type
 contains
@@ -34,6 +35,32 @@ contains
         logical, intent(out) :: ok
         real(c_float), intent(in), optional :: radiance(4,512)
         type(compute_bindings) :: bindings
+        call self%prepare_resources(device, color_format, depth_format, index, ok)
+        if (.not. ok) return
+        if(present(radiance)) call upload_floats(device,self%world_sky,reshape(radiance,[4*512]),command_buffer)
+        bindings%samplers = sampler
+        if (parameters%sun(4) /= self%aerosol) then
+            bindings%write_textures(1)=self%transmission
+            call self%trans_kernel%run(command_buffer,bindings,[32,8,1],c_loc(parameters),int(c_sizeof(parameters)))
+            bindings%sampled(1)=self%transmission
+            bindings%write_textures(1)=self%multiple
+            call self%multi_kernel%run(command_buffer,bindings,[4,4,1],c_loc(parameters),int(c_sizeof(parameters)))
+            self%aerosol=parameters%sun(4)
+        end if
+        bindings%sampled(1:2)=[self%transmission,self%multiple]
+        bindings%write_textures(1)=self%views(1,index)
+        call self%view_kernel%run(command_buffer,bindings,[24,14,1],c_loc(parameters),int(c_sizeof(parameters)))
+        bindings%write_textures(1:2)=self%views(2:3,index)
+        call self%air_kernel%run(command_buffer,bindings,[4,4,1],c_loc(parameters),int(c_sizeof(parameters)))
+    end subroutine
+
+    ! Kernels, Tabellen und Pipelines beim ersten Gebrauch, dazu die Tabellen der Ansicht index; ohne Befehlspuffer,
+    ! damit sie auch vor dem Holen der Swapchain-Textur entstehen können (renderer, prepare_frame).
+    subroutine prepare_resources(self, device, color_format, depth_format, index, ok)
+        class(atmosphere_state), intent(inout) :: self
+        type(c_ptr), intent(in) :: device
+        integer, intent(in) :: color_format, depth_format, index
+        logical, intent(out) :: ok
         integer :: i
         ok = .false.
         if (self%failed) return
@@ -78,21 +105,6 @@ contains
                 if (.not. c_associated(self%views(i,index))) goto 900
             end do
         end if
-        if(present(radiance)) call upload_floats(device,self%world_sky,reshape(radiance,[4*512]),command_buffer)
-        bindings%samplers = sampler
-        if (parameters%sun(4) /= self%aerosol) then
-            bindings%write_textures(1)=self%transmission
-            call self%trans_kernel%run(command_buffer,bindings,[32,8,1],c_loc(parameters),int(c_sizeof(parameters)))
-            bindings%sampled(1)=self%transmission
-            bindings%write_textures(1)=self%multiple
-            call self%multi_kernel%run(command_buffer,bindings,[4,4,1],c_loc(parameters),int(c_sizeof(parameters)))
-            self%aerosol=parameters%sun(4)
-        end if
-        bindings%sampled(1:2)=[self%transmission,self%multiple]
-        bindings%write_textures(1)=self%views(1,index)
-        call self%view_kernel%run(command_buffer,bindings,[24,14,1],c_loc(parameters),int(c_sizeof(parameters)))
-        bindings%write_textures(1:2)=self%views(2:3,index)
-        call self%air_kernel%run(command_buffer,bindings,[4,4,1],c_loc(parameters),int(c_sizeof(parameters)))
         ok=.true.
         return
 900     continue

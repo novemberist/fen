@@ -32,6 +32,7 @@ module renderer
                             create_stencil_pipeline, stencil_format_supported, &
                             DESTINATION_SCREEN
     use :: platform, only: game_window
+    use :: load_hint, only: hint_prepare_begin, hint_prepare_end, hint_frame_begin, hint_frame_end
     use :: color_lut, only: lut_binding
     use :: color_grade, only: color_settings
     use :: exposure_control, only: exposure_settings
@@ -1244,6 +1245,10 @@ module renderer
 
         ! Ziele mit mehreren Abtastungen in Szenengröße für self%samples (oder keine bei 1); bei einer anderen Zahl als
         ! zuvor fallen die Pipelines mit. Scheitert die Anlage, eine Zeile, und es bleibt bei einer Abtastung.
+        module subroutine prepare_msaa(self)
+            class(scene_renderer), intent(inout) :: self
+        end subroutine prepare_msaa
+
         module subroutine ensure_msaa_targets(self, device, width, height)
             class(scene_renderer), intent(inout) :: self
             type(c_ptr), intent(in) :: device
@@ -1403,6 +1408,59 @@ module renderer
             type(c_ptr), intent(in) :: command_buffer
             type(frame_scene), intent(in) :: scene
         end subroutine draw_shadow_map
+
+        module subroutine shadow_mask_pipelines(self, scene, specials)
+            class(scene_renderer), intent(inout) :: self
+            type(frame_scene), intent(in) :: scene
+            type(c_ptr), allocatable, intent(out) :: specials(:)
+        end subroutine shadow_mask_pipelines
+
+        ! Legt vor dem Holen der Swapchain-Textur an, was das Bild braucht (renderer_prepare.f90).
+        module subroutine prepare_frame(self, camera, scene, overlay, secondary)
+            class(scene_renderer), intent(inout) :: self
+            type(camera_view), intent(in) :: camera
+            type(frame_scene), intent(in) :: scene
+            type(text_layer), intent(inout) :: overlay
+            type(secondary_ref), intent(in), optional :: secondary(:)
+        end subroutine prepare_frame
+
+        module function setup_secondary(self, request, place, ok, quiet) result(ready)
+            class(scene_renderer), intent(inout) :: self
+            type(secondary_request), intent(in) :: request
+            integer, intent(in) :: place
+            logical, intent(out) :: ok
+            logical, intent(in), optional :: quiet
+            logical :: ready
+        end function setup_secondary
+
+        module function secondary_scene(request) result(scene)
+            type(secondary_request), intent(in) :: request
+            type(frame_scene) :: scene
+        end function secondary_scene
+
+        module function secondary_swapped(self, scene, place) result(swapped)
+            class(scene_renderer), intent(in) :: self
+            type(frame_scene), intent(in) :: scene
+            integer, intent(in) :: place
+            logical :: swapped
+        end function secondary_swapped
+
+        module subroutine prepare_decal_pipelines(self, scene, use_air, layered)
+            class(scene_renderer), intent(inout) :: self
+            type(frame_scene), intent(in) :: scene
+            logical, intent(in) :: use_air, layered
+        end subroutine prepare_decal_pipelines
+
+        module function ensure_ribbon_resources(self) result(ok)
+            class(scene_renderer), intent(inout) :: self
+            logical :: ok
+        end function ensure_ribbon_resources
+
+        module subroutine prepare_world_text_pipelines(self, scene, use_air)
+            class(scene_renderer), intent(inout) :: self
+            type(frame_scene), intent(in) :: scene
+            logical, intent(in) :: use_air
+        end subroutine prepare_world_text_pipelines
 
         ! Gibt es im Bild Decals mit Schichten vor dem Licht, zeichnet dies die Tiefe vorweg und die Schichten und
         ! liefert true; sonst false ohne einen Durchgang (renderer_decals.f90).
@@ -2257,6 +2315,117 @@ contains
         if (mesh%tangented .and. mesh%tangent_interpolated) slot = 3
     end function tangent_slot
 
+    ! Einstellungen des Abschlusses für Szene und Kamera eines Bildes, ohne die Lage der Pixelansicht (draw_scene) und
+    ! ohne Flares (prepare_flares). vision_in_window: Der Fensterdurchgang filtert und rechnet dann auch das Gamma.
+    function post_settings_of(self, camera, scene, vision_in_window) result(settings)
+        class(scene_renderer), intent(in) :: self
+        type(camera_view), intent(in) :: camera
+        type(frame_scene), intent(in) :: scene
+        logical, intent(in) :: vision_in_window
+        type(post_settings) :: settings
+
+        settings%border = scene%border
+        settings%view_blur = scene%view_blur
+        settings%afterimage = scene%afterimage
+        settings%afterimage_stamp = scene%afterimage_stamp
+        settings%exposure = scene%lights%exposure
+        settings%tone_mapping = scene%lights%tone_mapping
+        settings%tone_look = scene%lights%tone_look
+        settings%color = scene%lights%color
+        settings%looks = scene%looks
+        settings%simulation_step = scene%simulation_step
+        settings%pixel_mode = self%scene_pixels(3)
+        settings%pixel_border = self%scene_border
+        settings%edge_filter = scene%lights%edge_filter
+        settings%sharpening = scene%lights%sharpening
+        ! Filtert der Fensterdurchgang, rechnet er nach dem Filter auch das Gamma (vision_window).
+        settings%display_gamma = merge(1.0_c_float, scene%display_gamma, vision_in_window)
+        settings%display_gamma_ui = scene%display_gamma_ui
+        settings%color_vision = merge(0, scene%color_vision, vision_in_window)
+        settings%color_vision_mode = scene%color_vision_mode
+        settings%color_vision_strength = scene%color_vision_strength
+        settings%color_vision_ui = scene%color_vision_ui
+        settings%bloom_strength = scene%lights%bloom_strength
+        settings%bloom_threshold = scene%lights%bloom_threshold
+        ! Die Maske wird erst hier nachgesehen: Der Auftrag trägt keinen Zeiger, der veralten könnte.
+        settings%lens_dirt = scene%lights%lens_dirt
+        settings%lens_dirt_mask = lens_dirt_mask%texture
+        settings%lens_dirt_sampler = lens_dirt_mask%sampler
+        settings%occlusion_strength = scene%lights%occlusion_strength
+        settings%exposure_adaptation=scene%lights%exposure_adaptation
+        settings%auto_exposure = scene%lights%auto_exposure
+        settings%exposure_least = scene%lights%exposure_least
+        settings%exposure_most = scene%lights%exposure_most
+        settings%frame_seconds = scene%frame_seconds
+        settings%still = self%still
+        if (camera%ortho .or. any(self%viewport_enabled)) then
+            settings%auto_exposure = .false.
+            settings%exposure_adaptation%enabled = .false.
+            settings%afterimage = 0.0_c_float
+        end if
+        if (camera%ortho) then
+            settings%occlusion_strength = 0.0_c_float
+            settings%view_blur = 0.0_c_float
+            settings%afterimage = 0.0_c_float
+        end if
+    end function post_settings_of
+
+    ! Legt die Pipeline erweiterter Materialien eines Auftrags beim ersten Gebrauch an (Interpreter der UV-Programme,
+    ! wenn er keine spezialisierte hat; mit Mehrfachabtastung nur für Durchsichtiges), dazu den Vorrat der Programme
+    ! nach einer Änderung. draw_scene und prepare_frame rufen es in derselben Reihenfolge.
+    subroutine batch_material_pipeline(self, scene, batch, use_air, depth_copy, msaa)
+        class(scene_renderer), intent(inout) :: self
+        type(frame_scene), intent(in) :: scene
+        type(draw_batch), intent(in) :: batch
+        logical, intent(in) :: use_air, depth_copy, msaa
+
+        logical :: use_maps, programmed, parallax
+        integer :: material_slot, tangent_index, map_index, emission_index, uv_index, air_index
+
+        use_maps = batch%specular_mapped .or. batch%specular_color_mapped
+        programmed = uv_programmed(batch)
+        parallax = parallax_active(batch)
+        if (.not. use_maps .and. .not. batch%mesh%tangented .and. .not. batch%emissive_mapped &
+            .and. .not. batch%mesh%uv_maps .and. .not. programmed .and. .not. parallax &
+            .and. .not. (batch%skinned .and. batch%mesh%weighted_skin_normals) &
+            .and. batch%destination_blend == 0) return
+        ! Der Vorrat der UV-Programme: nur, wenn ein Auftrag ihn braucht, und nur nach einer Änderung.
+        if (programmed .and. self%uv_program_version /= scene%uv_program_version) &
+            call upload_uv_programs(self, scene)
+        ! Mit spezialisierter Pipeline (oben angelegt) braucht der Auftrag den Interpreter nicht.
+        if (programmed) then
+            if (c_associated(uv_special_of(self, batch, use_air, depth_copy))) return
+        end if
+        material_slot = material_slot_of(batch)
+        tangent_index = tangent_slot(batch%mesh)
+        map_index = merge(2, 1, use_maps)
+        emission_index = merge(2, 1, batch%emissive_mapped)
+        uv_index = program_pipeline_index(batch, depth_copy)
+        if (parallax) uv_index = 4
+        air_index = merge(2, 1, use_air)
+        ! Mit Mehrfachabtastung zeichnet Deckendes mit seiner Fassung dafür (msaa_pipeline_of, beim ersten Gebrauch).
+        if (msaa .and. .not. batch%transparent) return
+        if (.not. self%material_pipeline_tried(material_slot, air_index, tangent_index, map_index, emission_index, &
+                                               uv_index)) then
+            self%material_pipeline_tried(material_slot, air_index, tangent_index, map_index, emission_index, &
+                                         uv_index) = .true.
+            self%material_pipelines(material_slot, air_index, tangent_index, map_index, emission_index, uv_index) = &
+                create_pipeline(self%device, SCENE_FORMAT, SCENE_FORMAT, self%depth_format, &
+                    batch%transparent, batch%skinned, additive=batch%additive, atmosphere=use_air, &
+                    destination_blend=batch%destination_blend, &
+                    multiply=material_slot == 7 .or. material_slot == 11, &
+                    tangents=batch%mesh%tangented, specular_maps=use_maps, &
+                    emissive_map=batch%emissive_mapped, interpolated_handedness=batch%mesh%tangent_interpolated, &
+                    map_uvs=batch%mesh%uv_maps, uv_programs=programmed, parallax=parallax, &
+                    weighted_skin_normals=batch%mesh%weighted_skin_normals, &
+                    uv_level=program_level(uv_index), &
+                    scene_depth=uv_index == 6 .or. uv_index == 7 .or. uv_index == 9)
+            if (.not. c_associated(self%material_pipelines(material_slot, air_index, tangent_index, map_index, &
+                                                           emission_index, uv_index))) &
+                print '(a)', "Renderer: Pipeline für erweiterte glTF-Materialien fehlt; betroffene Aufträge entfallen."
+        end if
+    end subroutine batch_material_pipeline
+
     ! Zeichnet einen Frame ins Fenster: die Aufträge der Szene und darüber die Beschriftungen aus overlay.
     function draw(self, window, camera, scene, clear_color, overlay, secondary) result(ok)
         class(scene_renderer), intent(inout) :: self
@@ -2285,9 +2454,14 @@ contains
         ! Mit 3D-Rechteck bereitet draw_viewport die Oberfläche erst nach dem Zeichnen der Rechtecke auf: Dann stehen
         ! die fertigen Bilder der Rechtecke schon als Textur fest, die Kästen mit Ansicht zeigen.
         main_viewport = self%viewport_active
+        ! Vor dem Holen der Swapchain-Textur legt das Bild an, was es braucht; dauert das, steht der Ladehinweis.
+        call hint_prepare_begin()
         ! Beim ersten Bild mit einer Maske bekommt die Tiefe ihre Schablone (einmalige Neuanlage).
         call self%ensure_stencil(window)
         call self%ensure_point_atlas(window, scene)
+        call prepare_frame(self, camera, scene, overlay, secondary)
+        call hint_prepare_end()
+        call hint_frame_begin()
         command_buffer = sdl_acquire_gpu_command_buffer(window%gpu_device())
         self%gpu_wait_seconds = 0.0_c_double
         if (c_associated(command_buffer)) then
@@ -2374,6 +2548,7 @@ contains
             end if
             if (ok) ok = sdl_submit_gpu_command_buffer(command_buffer)
         end if
+        call hint_frame_end()
         ok = ok .and. secondary_ok
         if (.not. ok .and. present(secondary)) call drop_views(self, secondary, overlay)
         if (.not. ok) print '(2a)', "Frame: ", sdl_get_error()
@@ -3540,51 +3715,8 @@ contains
         height_sampler = c_null_ptr
         call prepare_uv_specials(self, scene, use_air, depth_copy)
         do i = 1, size(scene%batches)
-            associate(batch => scene%batches(i))
-                use_maps = batch%specular_mapped .or. batch%specular_color_mapped
-                programmed = uv_programmed(batch)
-                parallax = parallax_active(batch)
-                if (.not. use_maps .and. .not. batch%mesh%tangented .and. .not. batch%emissive_mapped &
-                    .and. .not. batch%mesh%uv_maps .and. .not. programmed .and. .not. parallax &
-                    .and. .not. (batch%skinned .and. batch%mesh%weighted_skin_normals) &
-                    .and. batch%destination_blend == 0) cycle
-                if (parallax) height_sampler = material_sampler(1, 1, .false., .true., .false.)
-                ! Der Vorrat der UV-Programme: nur, wenn ein Auftrag ihn braucht, und nur nach einer Änderung.
-                if (programmed .and. self%uv_program_version /= scene%uv_program_version) &
-                    call upload_uv_programs(self, scene)
-                ! Mit spezialisierter Pipeline (oben angelegt) braucht der Auftrag den Interpreter nicht.
-                if (programmed) then
-                    if (c_associated(uv_special_of(self, batch, use_air, depth_copy))) cycle
-                end if
-                material_slot = material_slot_of(batch)
-                tangent_index = tangent_slot(batch%mesh)
-                map_index = merge(2, 1, use_maps)
-                emission_index = merge(2, 1, batch%emissive_mapped)
-                uv_index = program_pipeline_index(batch, depth_copy)
-                if (parallax) uv_index = 4
-                air_index = merge(2, 1, use_air)
-                ! Mit Mehrfachabtastung zeichnet Deckendes mit seiner Fassung dafür (msaa_pipeline_of, beim ersten Gebrauch).
-                if (msaa .and. .not. batch%transparent) cycle
-                if (.not. self%material_pipeline_tried(material_slot, air_index, tangent_index, map_index, emission_index, &
-                                                       uv_index)) then
-                    self%material_pipeline_tried(material_slot, air_index, tangent_index, map_index, emission_index, &
-                                                 uv_index) = .true.
-                    self%material_pipelines(material_slot, air_index, tangent_index, map_index, emission_index, uv_index) = &
-                        create_pipeline(self%device, SCENE_FORMAT, SCENE_FORMAT, self%depth_format, &
-                            batch%transparent, batch%skinned, additive=batch%additive, atmosphere=use_air, &
-                            destination_blend=batch%destination_blend, &
-                            multiply=material_slot == 7 .or. material_slot == 11, &
-                            tangents=batch%mesh%tangented, specular_maps=use_maps, &
-                            emissive_map=batch%emissive_mapped, interpolated_handedness=batch%mesh%tangent_interpolated, &
-                            map_uvs=batch%mesh%uv_maps, uv_programs=programmed, parallax=parallax, &
-                            weighted_skin_normals=batch%mesh%weighted_skin_normals, &
-                            uv_level=program_level(uv_index), &
-                            scene_depth=uv_index == 6 .or. uv_index == 7 .or. uv_index == 9)
-                    if (.not. c_associated(self%material_pipelines(material_slot, air_index, tangent_index, map_index, &
-                                                                   emission_index, uv_index))) &
-                        print '(a)', "Renderer: Pipeline für erweiterte glTF-Materialien fehlt; betroffene Aufträge entfallen."
-                end if
-            end associate
+            if (parallax_active(scene%batches(i))) height_sampler = material_sampler(1, 1, .false., .true., .false.)
+            call batch_material_pipeline(self, scene, scene%batches(i), use_air, depth_copy, msaa)
         end do
         storage_buffers(1) = view%transform_buffer
         light_buffers(1) = view%light_buffer
@@ -4140,18 +4272,7 @@ contains
         end if
 
         ! Den Rest übernimmt die Nachbearbeitung: Sie bringt das Zwischenbild fertig ins Ziel, samt Text.
-        settings%border = scene%border
-        settings%view_blur = scene%view_blur
-        settings%afterimage = scene%afterimage
-        settings%afterimage_stamp = scene%afterimage_stamp
-        settings%exposure = scene%lights%exposure
-        settings%tone_mapping = scene%lights%tone_mapping
-        settings%tone_look = scene%lights%tone_look
-        settings%color = scene%lights%color
-        settings%looks = scene%looks
-        settings%simulation_step = scene%simulation_step
-        settings%pixel_mode = self%scene_pixels(3)
-        settings%pixel_border = self%scene_border
+        settings = post_settings_of(self, camera, scene, self%vision_in_window)
         if (pixel_pad>0) then
             settings%pixel_pad=pixel_pad
             settings%pixel_rest=scene%pixel_rest
@@ -4164,38 +4285,6 @@ contains
             settings%dither_origin = modulo([dot_product(camera%eye,tilted_right), -dot_product(camera%eye,tilted_up)] &
                 * real(dither_extent(2),c_float)/camera%ortho_height - 0.5_c_float*dither_extent, &
                 real(settings%color%dither_size,c_float)) - settings%pixel_pad
-        end if
-        settings%edge_filter = scene%lights%edge_filter
-        settings%sharpening = scene%lights%sharpening
-        ! Filtert der Fensterdurchgang, rechnet er nach dem Filter auch das Gamma (vision_window).
-        settings%display_gamma = merge(1.0_c_float, scene%display_gamma, self%vision_in_window)
-        settings%display_gamma_ui = scene%display_gamma_ui
-        settings%color_vision = merge(0, scene%color_vision, self%vision_in_window)
-        settings%color_vision_mode = scene%color_vision_mode
-        settings%color_vision_strength = scene%color_vision_strength
-        settings%color_vision_ui = scene%color_vision_ui
-        settings%bloom_strength = scene%lights%bloom_strength
-        settings%bloom_threshold = scene%lights%bloom_threshold
-        ! Die Maske wird erst hier nachgesehen: Der Auftrag trägt keinen Zeiger, der veralten könnte.
-        settings%lens_dirt = scene%lights%lens_dirt
-        settings%lens_dirt_mask = lens_dirt_mask%texture
-        settings%lens_dirt_sampler = lens_dirt_mask%sampler
-        settings%occlusion_strength = scene%lights%occlusion_strength
-        settings%exposure_adaptation=scene%lights%exposure_adaptation
-        settings%auto_exposure = scene%lights%auto_exposure
-        settings%exposure_least = scene%lights%exposure_least
-        settings%exposure_most = scene%lights%exposure_most
-        settings%frame_seconds = scene%frame_seconds
-        settings%still = self%still
-        if (camera%ortho .or. any(self%viewport_enabled)) then
-            settings%auto_exposure = .false.
-            settings%exposure_adaptation%enabled = .false.
-            settings%afterimage = 0.0_c_float
-        end if
-        if (camera%ortho) then
-            settings%occlusion_strength = 0.0_c_float
-            settings%view_blur = 0.0_c_float
-            settings%afterimage = 0.0_c_float
         end if
         ! Spiegelungen im Bildraum: bei halber Auflösung gesucht, dann zum Bild dazugelegt; vor dem Nebel, der auch
         ! über ihnen liegt. Reflexionsproben brauchen den Durchgang auch ohne Spiegelungen im Bildraum (sie hängen nicht
@@ -4266,9 +4355,7 @@ contains
             mirror_bindings(1)%texture = self%reflect_texture
             mirror_bindings(1)%sampler = self%sampler
             render_pass = begin_render_pass(command_buffer, veil_target, 1_uint32, c_null_ptr)
-            if (probes_on .and. .not. c_associated(self%probe_apply_pipeline)) &
-                self%probe_apply_pipeline = create_screen_pipeline(self%device, "build/shaders/reflect_apply_probes.frag.spv", &
-                    SCENE_FORMAT, self%depth_format, samplers=3, with_depth=.false., additive=.true.)
+            if (probes_on) call ensure_probe_apply(self)
             if (probes_on .and. c_associated(self%probe_apply_pipeline)) then
                 call sdl_bind_gpu_graphics_pipeline(render_pass, self%probe_apply_pipeline)
                 ! Die Proben nächster Nachbar: Bilinear mischten sie schon vor der Auswahl über die Kante der Fläche.
@@ -4610,6 +4697,15 @@ contains
         view%depth_width = self%depth_width
         view%depth_height = self%depth_height
     end function main_resources
+
+    ! Pipeline, die die Reflexionsproben ins Bild legt; beim ersten Gebrauch angelegt.
+    subroutine ensure_probe_apply(self)
+        class(scene_renderer), intent(inout) :: self
+
+        if (.not. c_associated(self%probe_apply_pipeline)) &
+            self%probe_apply_pipeline = create_screen_pipeline(self%device, "build/shaders/reflect_apply_probes.frag.spv", &
+                SCENE_FORMAT, self%depth_format, samplers=3, with_depth=.false., additive=.true.)
+    end subroutine ensure_probe_apply
 
     ! Fassung variant von reflect.frag (1 Halbierungen, 2 Proben, 3 beides); beim ersten Gebrauch angelegt. Fehlt sie,
     ! eine Zeile und NULL (der Durchgang entfällt dann).

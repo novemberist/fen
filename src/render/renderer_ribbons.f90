@@ -17,8 +17,6 @@ contains
         type(frame_scene), intent(in) :: scene
         logical :: ready
 
-        type(sdl_gpu_buffer_create_info) :: buffer_info
-        type(sdl_gpu_transfer_buffer_create_info) :: transfer_info
         type(sdl_gpu_transfer_buffer_location) :: source
         type(sdl_gpu_buffer_region) :: destination
         type(c_ptr) :: mapped_address, copy_pass
@@ -27,24 +25,7 @@ contains
 
         ready = .false.
         if (.not. associated(scene%ribbon_data) .or. scene%ribbon_count <= 0) return
-        if (.not. c_associated(self%ribbon_buffer)) then
-            if (self%ribbon_tried) return
-            self%ribbon_tried = .true.
-            buffer_info%usage = SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ
-            buffer_info%size = int(MAX_RIBBONS * RIBBON_FLOATS * FLOAT_BYTES, uint32)
-            self%ribbon_buffer = sdl_create_gpu_buffer(self%device, buffer_info)
-            transfer_info%usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD
-            transfer_info%size = buffer_info%size
-            self%ribbon_transfer = sdl_create_gpu_transfer_buffer(self%device, transfer_info)
-            self%ribbon_pipeline = create_ribbon_pipeline(self%device, SCENE_FORMAT, SCENE_FORMAT, self%depth_format)
-            if (.not. c_associated(self%ribbon_buffer) .or. .not. c_associated(self%ribbon_transfer) .or. &
-                .not. c_associated(self%ribbon_pipeline)) then
-                print '(2a)', "Bänder: Buffer oder Pipeline nicht anlegbar: ", sdl_get_error()
-                call release_ribbons(self, self%device)
-                self%ribbon_tried = .true.
-                return
-            end if
-        end if
+        if (.not. ensure_ribbon_resources(self)) return
         values = min(scene%ribbon_count, MAX_RIBBONS) * RIBBON_FLOATS
         ! Jedes Bild neu: Die Enden mischen mit der Zeit des Bildes. cycle verwirft, was die Karte noch liest.
         mapped_address = sdl_map_gpu_transfer_buffer(self%device, self%ribbon_transfer, .true._c_bool)
@@ -60,6 +41,35 @@ contains
         call sdl_end_gpu_copy_pass(copy_pass)
         ready = .true.
     end function prepare_ribbons
+
+    ! Buffer, Transferpuffer und Pipeline der Bänder beim ersten Band, ohne Befehlspuffer (prepare_ribbons und
+    ! prepare_frame); scheitert es, bleibt es für den Lauf dabei (eine Zeile).
+    module function ensure_ribbon_resources(self) result(ok)
+        class(scene_renderer), intent(inout) :: self
+        logical :: ok
+
+        type(sdl_gpu_buffer_create_info) :: buffer_info
+        type(sdl_gpu_transfer_buffer_create_info) :: transfer_info
+
+        ok = c_associated(self%ribbon_buffer)
+        if (ok .or. self%ribbon_tried) return
+        self%ribbon_tried = .true.
+        buffer_info%usage = SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ
+        buffer_info%size = int(MAX_RIBBONS * RIBBON_FLOATS * FLOAT_BYTES, uint32)
+        self%ribbon_buffer = sdl_create_gpu_buffer(self%device, buffer_info)
+        transfer_info%usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD
+        transfer_info%size = buffer_info%size
+        self%ribbon_transfer = sdl_create_gpu_transfer_buffer(self%device, transfer_info)
+        self%ribbon_pipeline = create_ribbon_pipeline(self%device, SCENE_FORMAT, SCENE_FORMAT, self%depth_format)
+        if (.not. c_associated(self%ribbon_buffer) .or. .not. c_associated(self%ribbon_transfer) .or. &
+            .not. c_associated(self%ribbon_pipeline)) then
+            print '(2a)', "Bänder: Buffer oder Pipeline nicht anlegbar: ", sdl_get_error()
+            call release_ribbons(self, self%device)
+            self%ribbon_tried = .true.
+            return
+        end if
+        ok = .true.
+    end function ensure_ribbon_resources
 
     module subroutine draw_ribbons(self, command_buffer, render_pass, scene, view_projection, eye, up)
         class(scene_renderer), intent(inout) :: self

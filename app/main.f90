@@ -25,6 +25,7 @@ program fen
     use :: frame_steps, only: step_plan, plan_on_demand
     use :: load_messages, only: flush_load_messages
     use :: load_timing, only: load_log_start, load_log_finish, load_log_active, load_log_path_valid
+    use :: load_hint, only: hint_start, hint_stop, hint_closed, hint_report
     use :: platform, only: frame_events, game_window, input_state, &
                           open_workspace, window_extent, wait_for_event, WINDOW_FRONT, WINDOW_BEHIND, WINDOW_HIDDEN
     use :: api_time, only: TIME_SCALE_MAX, TIME_SCALE_MIN
@@ -330,6 +331,8 @@ program fen
         if (.not. window%set_vsync(.false.)) print '(a)', "Hinweis: Der Treiber bietet keinen Modus ohne VSync an."
     end if
     ! Ohne Grafik gibt es keinen Renderer; die Engine bekommt kein Gerät und nimmt das überall hin.
+    ! Der Ladehinweis steht, bevor der Renderer seine Pipelines anlegt; er erneuert sich beim Laden (load_hint.f90).
+    if (ok .and. .not. headless) call hint_start(window%sdl_window(), window%gpu_device(), settings%title)
     if (ok .and. .not. headless) ok = scene%init(window, TRANSFORM_CAPACITY, INSTANCE_CAPACITY)
     if (ok .and. headless) ok = engine_start(window%gpu_device(), window%sdl_window(), 0_c_int, 0_c_int)
     if (ok .and. .not. headless) ok = engine_start(window%gpu_device(), window%sdl_window(), scene%color_target_format(), &
@@ -389,7 +392,9 @@ program fen
                 real(settings%color_vision_strength, c_float), logical(settings%color_vision_ui, c_bool))) &
             print '(a)', "project.game: color-vision ließ sich nicht setzen"
     end if
-    if (ok .and. use_script) then
+    ! Fenster beim Laden geschlossen: kein Skript, keine Schleife, gewöhnliches Ende.
+    if (ok .and. hint_closed()) print '(a)', "Ladehinweis: Fenster beim Laden geschlossen; Ende ohne Spielstart"
+    if (ok .and. use_script .and. .not. hint_closed()) then
         ok = vm%start(dev_mode, runtime_fennel)
         if (ok .and. len(game_directory) > 0) ok = vm%add_game(game_directory)
         if (ok .and. len(track_path) > 0) ok = vm%start_tracks(track_path)
@@ -406,11 +411,11 @@ program fen
         if (ok) repl_running = vm%start_repl()
         ! Der Befehlskanal: von hier an sieht das Spiel in jedem Bild nach einer Anfrage (ein Systemaufruf).
         if (ok .and. len(listen_name) > 0) listening = vm%listen(listen_name)
-    else if (ok) then
+    else if (ok .and. .not. hint_closed()) then
         call show_single_model()
     end if
 
-    if (ok) then
+    if (ok .and. .not. hint_closed()) then
         time = 0.0_c_double
         dt = FIXED_DT
         accumulator = 0.0_c_double
@@ -816,6 +821,7 @@ program fen
                 call scene_timer%report("Szene aufbereiten", WARMUP_FRAMES, count_missed=.false.)
                 call draw_timer%report("Hochladen und Zeichnen", WARMUP_FRAMES, count_missed=.false.)
                 if (.not. headless) call shadow_timer%report("Schattendurchgang", WARMUP_FRAMES, count_missed=.false.)
+                call hint_report()
                 ! Nur mit --frame-log, damit die Ausgabe gewöhnlicher Läufe knapp bleibt.
                 if (.not. headless .and. len(frame_log_path) > 0) &
                     call gpu_wait_timer%report("Warten auf die Karte", WARMUP_FRAMES, count_missed=.false.)
@@ -855,12 +861,13 @@ program fen
     call release_owned_scene(shown)
     call engine_release_scene(shown)
     call engine_stop()
+    if (.not. headless) call hint_stop()
     if (.not. headless) call scene%destroy(window)
     call window%close()
     if (no_validation .and. .not. headless) print '(a)', "Prüfschicht: aus (--no-validation)"
     if (.not. ok) error stop 1
 
-    if (load_log_active()) error stop '--load-log: kein erstes Bild, Ladeaufteilung unvollständig'
+    if (load_log_active() .and. .not. hint_closed()) error stop '--load-log: kein erstes Bild, Ladeaufteilung unvollständig'
     if (len(frame_log_path) > 0) then
         if (.not. stream_close_checked(frame_log_unit, frame_log_path)) &
             error stop "--frame-log: unvollständig geschrieben (Platte voll?)"

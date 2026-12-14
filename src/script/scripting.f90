@@ -4,7 +4,8 @@ module scripting
     use, intrinsic :: iso_c_binding, only: c_associated, c_double, c_float, c_funloc, c_int, c_null_char, c_null_ptr, c_ptr
     use, intrinsic :: iso_fortran_env, only: int64
     use :: luajit
-    use :: load_timing, only: load_scope, load_enter, load_leave, load_log_active, LOAD_TIME_SCRIPT, LOAD_TIME_COMPILE
+    use :: load_timing, only: load_scope, load_enter, load_leave, load_log_active, load_pulse, LOAD_TIME_SCRIPT, &
+                              LOAD_TIME_COMPILE
     use :: project, only: write_root_directory, fennel_cache_directory
     implicit none
     private
@@ -13,6 +14,11 @@ module scripting
 
     ! Verschachtelte Übersetzung von Makro-Modulen; nur die optionale Compiler-Hülle benutzt diese Wächter.
     integer, parameter :: MAX_COMPILE_DEPTH = 64
+    ! Während load meldet jedes require ein Lebenszeichen (Ladehinweis); danach gilt wieder das ursprüngliche require.
+    ! Ein Haken des Interpreters (lua_sethook) hielte LuaJIT vom Übersetzen ab und verlängerte das Laden spürbar.
+    character(len=*), parameter :: PULSE_REQUIRE = "local plain = require; engine_plain_require = plain; " // &
+        "require = function(...) engine_load_pulse() return plain(...) end"
+    character(len=*), parameter :: PLAIN_REQUIRE = "require = engine_plain_require; engine_plain_require = nil"
     type(load_scope), save :: compile_scopes(MAX_COMPILE_DEPTH)
     integer, save :: compile_depth = 0
 
@@ -55,6 +61,24 @@ module scripting
     end type script_vm
 
 contains
+
+    ! engine_load_pulse() für Lua: ein Lebenszeichen an load_timing (Ladehinweis), keine Ergebnisse.
+    function script_pulse(state) bind(C) result(count)
+        type(c_ptr), value, intent(in) :: state
+        integer(c_int) :: count
+
+        call load_pulse(LOAD_TIME_SCRIPT)
+        count = 0
+    end function script_pulse
+
+    ! Führt einen festen Lua-Text der Engine aus; Fehler sind Programmfehler.
+    subroutine run_snippet(state, code)
+        type(c_ptr), intent(in) :: state
+        character(len=*), intent(in) :: code
+
+        if (lual_loadstring(state, code // c_null_char) /= 0) error stop "scripting: fester Lua-Text nicht ladbar"
+        if (lua_pcall(state, 0_c_int, 0_c_int, 0_c_int) /= 0) error stop "scripting: fester Lua-Text gescheitert"
+    end subroutine run_snippet
 
     function compile_begin(state) bind(C) result(count)
         type(c_ptr), value, intent(in) :: state
@@ -100,6 +124,8 @@ contains
         ok = c_associated(self%state)
         if (.not. ok) return
         call lual_openlibs(self%state)
+        call lua_pushcclosure(self%state, c_funloc(script_pulse), 0_c_int)
+        call lua_setfield(self%state, LUA_GLOBALSINDEX, 'engine_load_pulse' // c_null_char)
         call line_output(self%state)
         call publish_paths(self%state)
 
@@ -218,6 +244,7 @@ contains
         type(load_scope) :: load_watch
 
         call load_enter(load_watch, LOAD_TIME_SCRIPT)
+        call run_snippet(self%state, PULSE_REQUIRE)
         ! Während des Ladens (Übersetzen, require, init) läuft der Sammler von selbst; am Ende sammelt load ganz und hält
         ! ihn wieder an. Stünde er auch hier, wüchse ein Programm, das mit kaltem Fennel-Zwischenspeicher seine Module
         ! übersetzt, binnen Sekunden auf mehrere GB.
@@ -257,6 +284,7 @@ contains
             call lua_settop(self%state, base)
         end if
 
+        call run_snippet(self%state, PLAIN_REQUIRE)
         ! Laden ist kein zeitkritischer Moment: den Müll des Compilers hier vollständig einsammeln. Zwei Durchgänge,
         ! weil Objekte mit Aufräumfunktion erst im zweiten wirklich frei werden.
         ignored = lua_gc(self%state, LUA_GCCOLLECT, 0_c_int)

@@ -7,6 +7,7 @@ Dateien und 400 KB zusammen (`tools/budgets.txt`): Wird eine Datei zu lang, wird
 |---|---|
 | `editor-rahmen.md` | Editor: Start mit `--editor`, Projektwahl, Aufbau der Module, Projekt und Dokumente, Befehlsregister, Menüs, Kürzel, Beenden, Drehbuch-Hilfe |
 | `editor-spielen.md` | Editor: Spielen im eigenen Fenster, Kindprozess, SIGCHLD, Ausgabe des Spiels, Konsole, Laufend-Baum, Einstellungsfenster |
+| `bild.md` | Renderer: Pipelines vor dem Bild (`prepare_frame`), Ladehinweis beim Übersetzen der Shader, Gruppe `load_hint` |
 | `budgets.md` | Budgets, Sperrklinke, Anheben, Zuordnung der Dateien, Gebiete, Umgebungsvariablen |
 | `prueflauf.md` | `tools/check.sh`, Stufen, Gruppen, Kopfzeilen, Beleg, Hooks, Zeiten, Ergebnisverlauf |
 | `umzug.md` | Übernehmen aus dem Archiv, Schichten, Herausschneiden, Bereinigen, Herkunft, Prüfungen mitnehmen |

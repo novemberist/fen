@@ -253,6 +253,7 @@ module post
         procedure :: finished_texture
         procedure :: finish_secondary
         procedure :: ensure_stage
+        procedure :: prepare_pipelines
         procedure :: destroy
         procedure :: swap_targets
         procedure :: release_targets
@@ -1332,20 +1333,7 @@ contains
 
         ok = .false.
         if (self%smaa_failed) return
-        if (.not. c_associated(self%smaa_edges_pipeline)) then
-            self%smaa_edges_pipeline = create_screen_pipeline(self%device, "build/shaders/smaa_edges.frag.spv", &
-                EDGES_FORMAT, self%depth_format, samplers=1, with_depth=.false.)
-            self%smaa_weights_pipeline = create_screen_pipeline(self%device, "build/shaders/smaa_weights.frag.spv", &
-                WEIGHTS_FORMAT, self%depth_format, samplers=3, with_depth=.false.)
-            self%smaa_blend_pipeline = create_screen_pipeline(self%device, "build/shaders/smaa_blend.frag.spv", &
-                self%color_format, self%depth_format, samplers=2)
-            self%smaa_blend_plain_pipeline = create_screen_pipeline(self%device, "build/shaders/smaa_blend.frag.spv", &
-                self%color_format, self%depth_format, samplers=2, with_depth=.false.)
-            self%smaa_scale_pipeline = create_screen_pipeline(self%device, "build/shaders/smaa_scale.frag.spv", &
-                self%color_format, self%depth_format, samplers=1)
-            self%smaa_scale_plain_pipeline = create_screen_pipeline(self%device, "build/shaders/smaa_scale.frag.spv", &
-                self%color_format, self%depth_format, samplers=1, with_depth=.false.)
-        end if
+        call smaa_pipelines(self)
         if (.not. c_associated(self%smaa_edges)) then
             self%smaa_edges = target_texture(self%device, EDGES_FORMAT, width, height)
             self%smaa_weights = target_texture(self%device, WEIGHTS_FORMAT, width, height)
@@ -1365,6 +1353,26 @@ contains
         self%smaa_failed = .not. ok
     end function ensure_smaa
 
+    ! Pipelines von SMAA beim ersten Mal (ensure_smaa, prepare_pipelines).
+    subroutine smaa_pipelines(self)
+        class(post_chain), intent(inout) :: self
+
+        if (.not. c_associated(self%smaa_edges_pipeline)) then
+            self%smaa_edges_pipeline = create_screen_pipeline(self%device, "build/shaders/smaa_edges.frag.spv", &
+                EDGES_FORMAT, self%depth_format, samplers=1, with_depth=.false.)
+            self%smaa_weights_pipeline = create_screen_pipeline(self%device, "build/shaders/smaa_weights.frag.spv", &
+                WEIGHTS_FORMAT, self%depth_format, samplers=3, with_depth=.false.)
+            self%smaa_blend_pipeline = create_screen_pipeline(self%device, "build/shaders/smaa_blend.frag.spv", &
+                self%color_format, self%depth_format, samplers=2)
+            self%smaa_blend_plain_pipeline = create_screen_pipeline(self%device, "build/shaders/smaa_blend.frag.spv", &
+                self%color_format, self%depth_format, samplers=2, with_depth=.false.)
+            self%smaa_scale_pipeline = create_screen_pipeline(self%device, "build/shaders/smaa_scale.frag.spv", &
+                self%color_format, self%depth_format, samplers=1)
+            self%smaa_scale_plain_pipeline = create_screen_pipeline(self%device, "build/shaders/smaa_scale.frag.spv", &
+                self%color_format, self%depth_format, samplers=1, with_depth=.false.)
+        end if
+    end subroutine smaa_pipelines
+
     ! Nachschärfen auf Auftrag: Pipelines beim ersten Mal, das Zwischenbild in der Größe width x height. Mit
     ! Blickwirkungen ist das die Größe der Szene, sonst die des Ziels; ändert sich das, wird es neu angelegt.
     ! Scheitert etwas, meldet es eine Zeile und zeichnet bis destroy ohne Nachschärfen weiter.
@@ -1375,16 +1383,7 @@ contains
 
         ok = .false.
         if (self%sharp_failed) return
-        if (.not. c_associated(self%sharp_pipeline)) then
-            self%sharp_pipeline = create_screen_pipeline(self%device, "build/shaders/cas.frag.spv", self%color_format, &
-                                                         self%depth_format, samplers=1)
-            self%sharp_plain_pipeline = create_screen_pipeline(self%device, "build/shaders/cas.frag.spv", &
-                                                               self%color_format, self%depth_format, samplers=1, &
-                                                               with_depth=.false.)
-            self%sharp_smooth_pipeline = create_screen_pipeline(self%device, "build/shaders/fxaa.frag.spv", &
-                                                                self%color_format, self%depth_format, samplers=1, &
-                                                                with_depth=.false.)
-        end if
+        call sharp_pipelines(self)
         if (.not. c_associated(self%sharp_image) .or. self%sharp_width /= width .or. self%sharp_height /= height) then
             if (c_associated(self%sharp_image)) call sdl_release_gpu_texture(self%device, self%sharp_image)
             self%sharp_image = target_texture(self%device, self%color_format, width, height)
@@ -1399,6 +1398,21 @@ contains
         end if
     end function ensure_sharp
 
+    subroutine sharp_pipelines(self)
+        class(post_chain), intent(inout) :: self
+
+        if (.not. c_associated(self%sharp_pipeline)) then
+            self%sharp_pipeline = create_screen_pipeline(self%device, "build/shaders/cas.frag.spv", self%color_format, &
+                                                         self%depth_format, samplers=1)
+            self%sharp_plain_pipeline = create_screen_pipeline(self%device, "build/shaders/cas.frag.spv", &
+                                                               self%color_format, self%depth_format, samplers=1, &
+                                                               with_depth=.false.)
+            self%sharp_smooth_pipeline = create_screen_pipeline(self%device, "build/shaders/fxaa.frag.spv", &
+                                                                self%color_format, self%depth_format, samplers=1, &
+                                                                with_depth=.false.)
+        end if
+    end subroutine sharp_pipelines
+
     ! Linsendreck auf Auftrag: Pipeline beim ersten Mal, das Ziel in der Größe der ersten Leuchtstufe (width x height).
     ! Scheitert etwas, meldet es eine Zeile und zeichnet bis destroy ohne Dreck weiter.
     function ensure_dirt(self, width, height) result(ok)
@@ -1408,10 +1422,7 @@ contains
 
         ok = .false.
         if (self%dirt_failed) return
-        if (.not. c_associated(self%dirt_pipeline)) then
-            self%dirt_pipeline = create_screen_pipeline(self%device, "build/shaders/lens_dirt.frag.spv", BRIGHT_FORMAT, &
-                                                        self%depth_format, samplers=2, with_depth=.false.)
-        end if
+        call dirt_pipeline(self)
         if (.not. c_associated(self%dirt_glow)) self%dirt_glow = target_texture(self%device, BRIGHT_FORMAT, width, height)
         ok = c_associated(self%dirt_pipeline) .and. c_associated(self%dirt_glow)
         if (.not. ok) then
@@ -1419,6 +1430,14 @@ contains
             self%dirt_failed = .true.
         end if
     end function ensure_dirt
+
+    subroutine dirt_pipeline(self)
+        class(post_chain), intent(inout) :: self
+
+        if (.not. c_associated(self%dirt_pipeline)) &
+            self%dirt_pipeline = create_screen_pipeline(self%device, "build/shaders/lens_dirt.frag.spv", BRIGHT_FORMAT, &
+                                                        self%depth_format, samplers=2, with_depth=.false.)
+    end subroutine dirt_pipeline
 
     ! Gezielte Flares auf Auftrag: zwei Pipelines beim ersten Mal, das Optikziel in der Größe der ersten Leuchtstufe
     ! (width x height). Scheitert etwas, meldet es eine Zeile und zeichnet bis destroy ohne Flares weiter.
@@ -1559,8 +1578,7 @@ contains
             return
         end if
         if (.not. c_associated(self%gamma_pipeline)) then
-            self%gamma_pipeline = create_screen_pipeline(self%device, "build/shaders/display_gamma.frag.spv", &
-                self%color_format, self%depth_format, 1, .false., uniform_buffers=1)
+            call gamma_pipeline(self)
             if (.not. c_associated(self%gamma_pipeline)) then
                 print '(a)', "Ausgabegamma: Pipeline fehlt; das Bild bleibt ohne Gamma."
                 ok = .false.
@@ -1579,16 +1597,19 @@ contains
         if (.not. ok) print '(a)', "Ausgabegamma: Zwischenbild fehlt; das Bild bleibt ohne Gamma."
     end function ensure_gamma
 
+    subroutine gamma_pipeline(self)
+        class(post_chain), intent(inout) :: self
+
+        if (.not. c_associated(self%gamma_pipeline)) &
+            self%gamma_pipeline = create_screen_pipeline(self%device, "build/shaders/display_gamma.frag.spv", &
+                self%color_format, self%depth_format, 1, .false., uniform_buffers=1)
+    end subroutine gamma_pipeline
+
     subroutine ensure_lens(self, width, height, need_base)
         class(post_chain), intent(inout) :: self
         integer, intent(in) :: width, height
         logical, intent(in) :: need_base
-        if (.not. c_associated(self%lens_pipeline)) then
-            self%lens_pipeline = create_screen_pipeline(self%device, "build/shaders/lens_finish.frag.spv", &
-                self%color_format, self%depth_format, samplers=3)
-            self%lens_smooth = create_screen_pipeline(self%device, "build/shaders/fxaa.frag.spv", &
-                self%color_format, self%depth_format, samplers=1, with_depth=.false.)
-        end if
+        call lens_pipelines(self)
         if (need_base) then
             if (.not. c_associated(self%lens_base)) &
                 self%lens_base = target_texture(self%device, self%color_format, width, height)
@@ -1597,6 +1618,17 @@ contains
         if (.not. c_associated(self%lens_pipeline) .or. .not. c_associated(self%lens_smooth)) &
             error stop "Linsenbild: Pipeline oder Zwischenbild fehlt"
     end subroutine ensure_lens
+
+    subroutine lens_pipelines(self)
+        class(post_chain), intent(inout) :: self
+
+        if (.not. c_associated(self%lens_pipeline)) then
+            self%lens_pipeline = create_screen_pipeline(self%device, "build/shaders/lens_finish.frag.spv", &
+                self%color_format, self%depth_format, samplers=3)
+            self%lens_smooth = create_screen_pipeline(self%device, "build/shaders/fxaa.frag.spv", &
+                self%color_format, self%depth_format, samplers=1, with_depth=.false.)
+        end if
+    end subroutine lens_pipelines
 
     subroutine ensure_lut(self)
         class(post_chain), intent(inout) :: self
@@ -1609,6 +1641,53 @@ contains
         if (.not. c_associated(self%lut_pipeline) .or. .not. c_associated(self%lut_plain_pipeline)) &
             error stop "Farblook: Tonpipeline fehlt"
     end subroutine
+    ! Legt vor dem Bild die Pipelines an, die occlude und finish mit diesen Einstellungen beim ersten Gebrauch anlegten
+    ! (dieselben Bedingungen; ohne die Zwischenbilder, deren Größe erst das Bild kennt). Flares und Dauerblendung
+    ! entscheiden sich erst im Bild und bleiben dort.
+    ! window_vision: Der Fensterdurchgang filtert (window_canvas); scaled: Die Szene ist kleiner als das Ziel (Tiefe
+    ! in Zielgröße, resize).
+    subroutine prepare_pipelines(self, settings, window_vision, scaled)
+        class(post_chain), intent(inout) :: self
+        type(post_settings), intent(in) :: settings
+        logical, intent(in) :: window_vision, scaled
+
+        logical :: gamma_active, with_lut, ok
+
+        if (settings%occlusion_strength > 0.0_c_float) call self%cortao%prepare()
+        if (window_vision) ok = ensure_vision(self)
+        if (scaled .and. .not. c_associated(self%depth_fill_pipeline)) &
+            self%depth_fill_pipeline = create_screen_pipeline(self%device, "build/shaders/depth_fill.frag.spv", &
+                                                              self%color_format, self%depth_format, samplers=1, &
+                                                              uniform_buffers=0, depth_only=.true.)
+        ! Pixelansicht: beide Fassungen des Hochskalierens (die mit eigener Ebene der Oberfläche entscheidet das Bild).
+        if (settings%pixel_mode > 0) then
+            if (.not. c_associated(self%upscale_pipeline)) self%upscale_pipeline = create_screen_pipeline( &
+                self%device, "build/shaders/upscale.frag.spv", self%color_format, self%depth_format, samplers=1)
+            if (.not. c_associated(self%upscale_hud_pipeline)) self%upscale_hud_pipeline = create_screen_pipeline( &
+                self%device, "build/shaders/upscale_hud.frag.spv", self%color_format, self%depth_format, samplers=2)
+        end if
+        gamma_active = settings%display_gamma > 0.0_c_float .and. settings%display_gamma /= 1.0_c_float
+        if (settings%color_vision > 0 .and. settings%color_vision_strength > 0.0_c_float) then
+            if (ensure_vision(self)) gamma_active = .true.
+        end if
+        if (gamma_active) call gamma_pipeline(self)
+        if (settings%auto_exposure .and. .not. (settings%still .and. self%history_valid)) then
+            ok = ensure_exposure(self)
+            if (ok .and. settings%exposure_adaptation%enabled .and. &
+                settings%exposure_adaptation%metering == METER_PERCENTILE) ok = ensure_percentile(self)
+        end if
+        with_lut = settings%color%lut_strength > 0 .and. any(settings%looks%sizes > 0)
+        if (with_lut) call ensure_lut(self)
+        if (settings%color%active() .and. .not. with_lut) ok = ensure_color(self)
+        if (settings%view_blur > 0.0_c_float .or. settings%afterimage > 0.0_c_float) call view_pipelines(self)
+        if (settings%color%grain_strength > 0 .or. settings%color%aberration > 0 .or. settings%border%strength > 0 &
+            .or. settings%border%distortion /= 0) call lens_pipelines(self)
+        if (settings%sharpening > 0.0_c_float .and. .not. self%sharp_failed) call sharp_pipelines(self)
+        if (settings%edge_filter == EDGE_SMAA .and. .not. self%smaa_failed) call smaa_pipelines(self)
+        if (settings%bloom_strength > 0.0_c_float .and. settings%lens_dirt > 0.0_c_float .and. &
+            c_associated(settings%lens_dirt_mask) .and. .not. self%dirt_failed) call dirt_pipeline(self)
+    end subroutine prepare_pipelines
+
     ! Eigener 32-Bit-Verlauf nur für die ausdrücklich gewählte Adaption, auch über Resize hinweg.
     function ensure_exposure(self) result(ok)
         class(post_chain), intent(inout) :: self
@@ -1681,6 +1760,21 @@ contains
         integer, intent(in) :: width, height
         logical :: ok
 
+        call view_pipelines(self)
+        if (.not. c_associated(self%view_base)) then
+            self%view_base = target_texture(self%device, self%color_format, width, height)
+            self%soft_first = target_texture(self%device, self%color_format, width, height)
+            self%soft_second = target_texture(self%device, self%color_format, width, height)
+        end if
+        ok = c_associated(self%view_pipeline) .and. c_associated(self%view_plain_pipeline) &
+             .and. c_associated(self%blur_pipeline) .and. c_associated(self%smooth_plain_pipeline) &
+             .and. c_associated(self%view_base) .and. c_associated(self%soft_first) .and. c_associated(self%soft_second)
+        if (.not. ok) error stop "Blickwirkungen: Pipeline oder Zwischenbild fehlt"
+    end function ensure_view
+
+    subroutine view_pipelines(self)
+        class(post_chain), intent(inout) :: self
+
         if (.not. c_associated(self%view_pipeline)) then
             self%view_pipeline = create_screen_pipeline(self%device, "build/shaders/view_mix.frag.spv", &
                                                        self%color_format, self%depth_format, samplers=3)
@@ -1694,16 +1788,7 @@ contains
                                                                self%color_format, self%depth_format, samplers=1, &
                                                                with_depth=.false.)
         end if
-        if (.not. c_associated(self%view_base)) then
-            self%view_base = target_texture(self%device, self%color_format, width, height)
-            self%soft_first = target_texture(self%device, self%color_format, width, height)
-            self%soft_second = target_texture(self%device, self%color_format, width, height)
-        end if
-        ok = c_associated(self%view_pipeline) .and. c_associated(self%view_plain_pipeline) &
-             .and. c_associated(self%blur_pipeline) .and. c_associated(self%smooth_plain_pipeline) &
-             .and. c_associated(self%view_base) .and. c_associated(self%soft_first) .and. c_associated(self%soft_second)
-        if (.not. ok) error stop "Blickwirkungen: Pipeline oder Zwischenbild fehlt"
-    end function ensure_view
+    end subroutine view_pipelines
 
     ! Tauscht die Zwischenbilder der Kette mit einem gehaltenen Satz (zweimal gerufen ist alles wie vorher).
     subroutine swap_targets(self, store)

@@ -317,6 +317,7 @@ module ui_draw
         procedure :: drawing_form
         procedure :: settle
         procedure :: prepare
+        procedure :: prepare_pipelines
         procedure :: shown_layers
         procedure :: draw_layer
         procedure :: stat
@@ -3107,6 +3108,44 @@ contains
         self%dirty_high = -1
     end subroutine prepare
 
+    ! Die Pipelines, die ensure_gpu im Bild anlegte, schon vorher (renderer, prepare_frame): dieselben Bedingungen;
+    ! eine Liste, die erst im Bild ihre Exemplare bekommt, zählt mit ihren Kästen und Zeichnungen. Ohne Puffer
+    ! (gpu_capacity 0) zeichnet die Liste trotzdem erst nach ensure_gpu.
+    ! staged: Eine Bühne kommt in diesem Bild dazu; set_view_premultiplied verlangt dann alle Mischarten.
+    subroutine prepare_pipelines(self, staged)
+        class(ui_draw_list), intent(inout) :: self
+        logical, intent(in), optional :: staged
+
+        logical :: blended, premultiplied
+
+        if (self%pipeline_failed .or. .not. c_associated(self%device)) return
+        if (self%tail <= 0 .and. self%box_used <= 0 .and. self%section_used <= 0) return
+        if (.not. c_associated(self%pipeline)) then
+            self%pipeline = create_pipeline(self%device, self%color_format, self%depth_format)
+            if (.not. c_associated(self%pipeline)) then
+                self%pipeline_failed = .true.
+                return
+            end if
+        end if
+        blended = self%blended
+        premultiplied = self%premultiplied_used
+        if (present(staged)) then
+            blended = blended .or. staged
+            premultiplied = premultiplied .or. staged
+        end if
+        ! Die beiden anderen Mischarten erst, wenn eine Form sie verlangt (self%blended).
+        if (blended) then
+            if (.not. c_associated(self%pipeline_add)) &
+                self%pipeline_add = create_pipeline(self%device, self%color_format, self%depth_format, BLEND_ADD)
+            if (.not. c_associated(self%pipeline_multiply)) &
+                self%pipeline_multiply = create_pipeline(self%device, self%color_format, self%depth_format, &
+                                                         BLEND_MULTIPLY)
+        end if
+        if (premultiplied .and. .not. c_associated(self%pipeline_premultiplied)) &
+            self%pipeline_premultiplied = create_pipeline(self%device, self%color_format, self%depth_format, &
+                                                          BLEND_PREMULTIPLIED)
+    end subroutine prepare_pipelines
+
     ! Pipeline, Exemplarpuffer und Transferpuffer in der Größe des Puffers auf der CPU; ein neuer, größerer Puffer
     ! wird ganz hochgeladen.
     function ensure_gpu(self) result(ok)
@@ -3118,25 +3157,8 @@ contains
         integer(uint32) :: byte_size
 
         ok = .false.
-        if (self%pipeline_failed) return
-        if (.not. c_associated(self%pipeline)) then
-            self%pipeline = create_pipeline(self%device, self%color_format, self%depth_format)
-            if (.not. c_associated(self%pipeline)) then
-                self%pipeline_failed = .true.
-                return
-            end if
-        end if
-        ! Die beiden anderen Mischarten erst, wenn eine Form sie verlangt (self%blended).
-        if (self%blended) then
-            if (.not. c_associated(self%pipeline_add)) &
-                self%pipeline_add = create_pipeline(self%device, self%color_format, self%depth_format, BLEND_ADD)
-            if (.not. c_associated(self%pipeline_multiply)) &
-                self%pipeline_multiply = create_pipeline(self%device, self%color_format, self%depth_format, &
-                                                         BLEND_MULTIPLY)
-        end if
-        if (self%premultiplied_used .and. .not. c_associated(self%pipeline_premultiplied)) &
-            self%pipeline_premultiplied = create_pipeline(self%device, self%color_format, self%depth_format, &
-                                                          BLEND_PREMULTIPLIED)
+        call self%prepare_pipelines()
+        if (self%pipeline_failed .or. .not. c_associated(self%pipeline)) return
         if (self%gpu_capacity < size(self%instances, 2)) then
             if (c_associated(self%buffer)) call sdl_release_gpu_buffer(self%device, self%buffer)
             if (c_associated(self%transfer)) call sdl_release_gpu_transfer_buffer(self%device, self%transfer)

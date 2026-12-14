@@ -8,6 +8,7 @@ module load_timing
     private
 
     public :: load_scope, load_enter, load_leave, load_log_start, load_log_finish, load_log_active, load_log_path_valid
+    public :: load_wait, load_set_wait, load_pulse
     integer, parameter, public :: LOAD_TIME_GLTF = 1, LOAD_TIME_BUFFERS = 2, LOAD_TIME_ANIMATION = 3, LOAD_TIME_BOUNDS = 4, &
         LOAD_TIME_DECODE = 5, LOAD_TIME_MIPMAPS = 6, LOAD_TIME_UPLOAD = 7, LOAD_TIME_PIPELINES = 8, LOAD_TIME_COMPILE = 9, &
         LOAD_TIME_NAV = 10, LOAD_TIME_LIGHTMAPS = 11, LOAD_TIME_SCRIPT = 12, LOAD_TIME_REST = 13, &
@@ -24,6 +25,8 @@ module load_timing
         private
         integer :: previous = LOAD_TIME_REST
         integer :: level = 0
+        ! Abschnitt, den load_enter dem Wartehaken gemeldet hat (0: keiner); load_leave meldet sein Ende.
+        integer :: waited = 0
     contains
         final :: load_leave
     end type load_scope
@@ -33,6 +36,17 @@ module load_timing
     integer(int64), save :: started = 0, stamp = 0, rate = 0, elapsed(size(NAMES)) = 0
     integer, save :: current = LOAD_TIME_REST, depth = 0, calls(size(NAMES)) = 0, log_unit
     character(len=:), allocatable, save :: log_path
+
+    ! Wartehaken: Beginn und Ende jedes Abschnitts im Hauptthread, auch ohne --load-log. Der Ladehinweis (load_hint.f90)
+    ! holt dort Ereignisse und zeichnet neu, solange die Engine lädt.
+    abstract interface
+        subroutine load_wait(section, leaving)
+            integer, intent(in) :: section
+            logical, intent(in) :: leaving
+        end subroutine load_wait
+    end interface
+    procedure(load_wait), pointer, save :: wait_hook => null()
+    integer(c_int64_t), save :: wait_thread = 0
 
     interface
         ! SDL_ThreadID ist Uint64 (SDL_thread.h); nur Gleichheit wird geprüft.
@@ -95,11 +109,39 @@ contains
         enabled = active
     end function load_log_active
 
+    ! Setzt den Wartehaken für den aufrufenden Thread (den Hauptthread); ohne hook ist er aus.
+    subroutine load_set_wait(hook)
+        procedure(load_wait), optional :: hook
+
+        if (present(hook)) then
+            wait_thread = current_thread_id()
+            wait_hook => hook
+        else
+            nullify (wait_hook)
+        end if
+    end subroutine load_set_wait
+
+    ! Lebenszeichen aus einem langen Abschnitt ohne eigene Unterabschnitte (Skript beim Laden): meldet dem Wartehaken
+    ! section erneut als begonnen, ohne Zeitmessung.
+    subroutine load_pulse(section)
+        integer, intent(in) :: section
+
+        if (.not. associated(wait_hook)) return
+        if (current_thread_id() == wait_thread) call wait_hook(section, .false.)
+    end subroutine load_pulse
+
     subroutine load_enter(scope, section)
         type(load_scope), intent(inout) :: scope
         integer, intent(in) :: section
         integer(int64) :: now
 
+        if (associated(wait_hook)) then
+            if (current_thread_id() == wait_thread) then
+                if (scope%waited /= 0) call wait_hook(scope%waited, .true.)
+                scope%waited = section
+                call wait_hook(section, .false.)
+            end if
+        end if
         if (.not. load_log_active()) return
         if (current_thread_id() /= owner) return
         if (scope%level /= 0) error stop '--load-log: Bereich bereits offen'
@@ -118,6 +160,10 @@ contains
         type(load_scope), intent(inout) :: scope
         integer(int64) :: now
 
+        if (scope%waited /= 0) then
+            if (associated(wait_hook)) call wait_hook(scope%waited, .true.)
+            scope%waited = 0
+        end if
         if (scope%level == 0) return
         if (scope%level /= depth) error stop '--load-log: Bereiche nicht geschachtelt'
         call system_clock(now)

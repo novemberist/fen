@@ -19,26 +19,61 @@ contains
 
         type(frame_scene) :: scene
         type(text_layer) :: empty_overlay
-        integer :: samples
-        logical :: swapped, masked
-        logical, save :: told_set = .false.
+        logical :: swapped
 
         ok = .false.
         if (.not. c_associated(self%device) .or. .not. c_associated(command_buffer)) return
+        if (.not. setup_secondary(self, request, place, ok)) return
+        self%secondaries(place)%valid = .false.
+        scene = secondary_scene(request)
+        call self%prepare_instances(command_buffer, scene, self%secondaries(place), ok)
+        if (.not. ok) then
+            print '(2a)', "Nebenansicht hochladen: ", sdl_get_error()
+            return
+        end if
+        swapped = secondary_swapped(self, scene, place)
+        if (swapped) call swap_stage_msaa(self)
+        call self%draw_scene(command_buffer, self%secondaries(place)%image, request%width, request%height, &
+                             request%camera, scene, request%clear_color, empty_overlay, self%secondaries(place))
+        if (swapped) call swap_stage_msaa(self)
+        self%secondaries(place)%valid = .true.
+        ok = .true.
+    end function draw_secondary
+
+    ! Ziele, Abtastungen und Pipelines des Abschlusses des Platzes place für request, ohne Befehlspuffer: draw_secondary
+    ! und prepare_frame rufen es; ein zweiter Aufruf mit demselben Auftrag ändert nichts. Falsch, wenn die Ansicht in
+    ! diesem Bild nicht gezeichnet wird; ok ist dann das Ergebnis von draw_secondary.
+    module function setup_secondary(self, request, place, ok, quiet) result(ready)
+        class(scene_renderer), intent(inout) :: self
+        type(secondary_request), intent(in) :: request
+        integer, intent(in) :: place
+        logical, intent(out) :: ok
+        ! Ohne die Zeilen, die das Zeichnen im selben Bild wiederholt (prepare_frame).
+        logical, intent(in), optional :: quiet
+        logical :: ready
+
+        integer :: samples
+        logical :: speak
+        logical, save :: told_set = .false.
+
+        ok = .false.
+        ready = .false.
+        speak = .true.
+        if (present(quiet)) speak = .not. quiet
         if (place < 1 .or. place > MAX_VIEWS) return
         if (request%width < 16 .or. request%width > 2048 .or. request%height < 16 .or. request%height > 2048) then
-            print '(a)', "Nebenansicht: Größe außerhalb 16..2048 × 16..2048"
+            if (speak) print '(a)', "Nebenansicht: Größe außerhalb 16..2048 × 16..2048"
             return
         end if
         ! Leere Listen müssen als Arrays mit Länge null übergeben werden, wie beim Hauptweg.
         if (.not. associated(request%scene%transforms) .or. .not. associated(request%scene%order) &
             .or. .not. associated(request%scene%batches)) then
-            print '(a)', "Nebenansicht: unvollständige Zusammenstellung"
+            if (speak) print '(a)', "Nebenansicht: unvollständige Zusammenstellung"
             return
         end if
         ! Keine still gekürzten Uploads: Der Aufrufer muss die Rendererreserve einhalten.
         if (size(request%scene%transforms, 3) > self%capacity .or. size(request%scene%order) > self%instance_capacity) then
-            print '(a)', "Nebenansicht: Zusammenstellung überschreitet die Rendererreserve"
+            if (speak) print '(a)', "Nebenansicht: Zusammenstellung überschreitet die Rendererreserve"
             return
         end if
         ! Abtastungen nur auf einer Bühne. Die Zahl des Satzes hängt nur an Bühne und Wunsch:
@@ -70,9 +105,10 @@ contains
             ! (im Befehlspuffer steht noch nichts von ihr). Eine Weltansicht meldet es jedes Mal und gibt falsch zurück.
             if (.not. ok) then
                 call self%release_secondary(place)
-                if (.not. request%stage .or. .not. told_set) print '(2a)', "Nebenansicht anlegen: ", sdl_get_error()
+                if (speak .and. (.not. request%stage .or. .not. told_set)) &
+                    print '(2a)', "Nebenansicht anlegen: ", sdl_get_error()
                 if (request%stage) then
-                    told_set = .true.
+                    if (speak) told_set = .true.
                     ok = .true.
                 end if
                 return
@@ -96,7 +132,16 @@ contains
                 return
             end if
         end if
-        self%secondaries(place)%valid = .false.
+        ok = .false.
+        ready = .true.
+    end function setup_secondary
+
+    ! Die Szene der Ansicht: ohne Linien, Spiegelungen, Volumen, Leuchten, Verdeckung, Belichtungsautomatik und
+    ! Blickwirkungen.
+    module function secondary_scene(request) result(scene)
+        type(secondary_request), intent(in) :: request
+        type(frame_scene) :: scene
+
         scene = request%scene
         scene%line_count = 0
         nullify(scene%line_data)
@@ -107,23 +152,22 @@ contains
         scene%lights%auto_exposure = .false.
         scene%view_blur = 0.0_c_float
         scene%afterimage = 0.0_c_float
-        call self%prepare_instances(command_buffer, scene, self%secondaries(place), ok)
-        if (.not. ok) then
-            print '(2a)', "Nebenansicht hochladen: ", sdl_get_error()
-            return
-        end if
-        ! Hat das Hauptbild eine andere Zahl von Abtastungen, zeichnet die Bühne mit ihren eigenen Pipelines; mit
-        ! Schablonenmasken zeichnet sie mit einer (wie draw_scene entscheidet) und tauscht nichts.
+    end function secondary_scene
+
+    ! Hat das Hauptbild eine andere Zahl von Abtastungen, zeichnet die Bühne mit ihren eigenen Pipelines; mit
+    ! Schablonenmasken zeichnet sie mit einer (wie draw_scene entscheidet) und tauscht nichts.
+    module function secondary_swapped(self, scene, place) result(swapped)
+        class(scene_renderer), intent(in) :: self
+        type(frame_scene), intent(in) :: scene
+        integer, intent(in) :: place
+        logical :: swapped
+
+        logical :: masked
+
         masked = scene%stencil_active .and. self%stencil_on .and. self%depth_format == self%stencil_depth_format
         swapped = self%secondaries(place)%samples > 1 .and. self%secondaries(place)%samples /= self%target_samples &
                   .and. .not. masked
-        if (swapped) call swap_stage_msaa(self)
-        call self%draw_scene(command_buffer, self%secondaries(place)%image, request%width, request%height, &
-                             request%camera, scene, request%clear_color, empty_overlay, self%secondaries(place))
-        if (swapped) call swap_stage_msaa(self)
-        self%secondaries(place)%valid = .true.
-        ok = .true.
-    end function draw_secondary
+    end function secondary_swapped
 
     ! Platz für n Matrizen oder Exemplare eines schlanken Satzes: mindestens 256, sonst die nächste Zweierpotenz.
     pure integer function stage_room(n) result(room)

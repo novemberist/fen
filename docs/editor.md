@@ -72,6 +72,9 @@ Mit einem Projekt liest der Editor die Projektdatei und zeigt Titel und Startsze
 wird sie als Dokument geöffnet und als Szene aufgestellt; sonst zeigt der Projektbrowser die Szenendateien, und der
 Nutzer öffnet eine davon. Der Editor legt **keine** Szene an, um ein Projekt zu reparieren.
 
+Beim ersten Start nach einer neuen Engine oder einem neuen Grafiktreiber übersetzt der Treiber die Shader; solange das
+dauert, zeigt das Fenster Titel und „Shader werden übersetzt (n)“, wie in Spielen auch, und Schließen bricht den Start ab.
+
 ## Die Aufteilung
 
 Der Rahmen ist eine feste Aufteilung, beschrieben in `assets/editor/editor.ui`; die Lagen der Teiler und der

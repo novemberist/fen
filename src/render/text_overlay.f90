@@ -100,6 +100,7 @@ module text_overlay
         procedure :: view_box_pixels
         procedure :: release_image
         procedure :: prepare
+        procedure :: prepare_pipelines
         procedure :: draw
         procedure :: draw_window
         procedure :: drawing_text
@@ -870,6 +871,15 @@ contains
         call self%layout_elements()
         call self%boxes%prepare(command_buffer, self%faces(:self%face_count), self%font)
     end subroutine prepare
+
+    ! Legt die Pipelines der Zeichenliste vor dem Bild an (renderer, prepare_frame); staged: eine Bühne ist im Bild.
+    subroutine prepare_pipelines(self, staged)
+        class(text_layer), intent(inout) :: self
+        logical, intent(in) :: staged
+
+        if (.not. allocated(self%faces) .or. .not. c_associated(self%device)) return
+        call self%boxes%prepare_pipelines(staged)
+    end subroutine prepare_pipelines
 
     ! Zeichnet die Zeichenliste des Hauptfensters in den laufenden Render-Pass, dessen Ziel width x height Pixel hat:
     ! je Ebene ihre Abschnitte, Ebene 0 zuerst.

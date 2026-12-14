@@ -108,12 +108,7 @@ contains
             associate (text => scene%world_texts(i))
                 if (text%count <= 0 .or. .not. c_associated(text%texture)) cycle
                 if (text%first + text%count > MAX_WORLD_GLYPHS) cycle
-                if (.not. self%world_text_tried(text%kind, air)) then
-                    self%world_text_tried(text%kind, air) = .true.
-                    self%world_text_pipelines(text%kind, air) = create_world_text_pipeline(self%device, SCENE_FORMAT, &
-                        SCENE_FORMAT, self%depth_format, text%kind, use_air)
-                end if
-                wanted = self%world_text_pipelines(text%kind, air)
+                wanted = world_text_pipeline(self, text%kind, use_air)
                 if (.not. c_associated(wanted)) cycle
                 if (.not. c_associated(wanted, bound)) then
                     call sdl_bind_gpu_graphics_pipeline(render_pass, wanted)
@@ -140,5 +135,42 @@ contains
             end associate
         end do
     end subroutine draw_world_texts
+
+    ! Pipeline einer Art von Welttext, beim ersten Gebrauch angelegt.
+    function world_text_pipeline(self, kind, use_air) result(pipeline)
+        class(scene_renderer), intent(inout) :: self
+        integer, intent(in) :: kind
+        logical, intent(in) :: use_air
+        type(c_ptr) :: pipeline
+
+        integer :: air
+
+        air = merge(2, 1, use_air)
+        if (.not. self%world_text_tried(kind, air)) then
+            self%world_text_tried(kind, air) = .true.
+            self%world_text_pipelines(kind, air) = create_world_text_pipeline(self%device, SCENE_FORMAT, &
+                SCENE_FORMAT, self%depth_format, kind, use_air)
+        end if
+        pipeline = self%world_text_pipelines(kind, air)
+    end function world_text_pipeline
+
+    ! Die Pipelines, die draw_world_texts für diese Szene anlegte, schon vor dem Bild (prepare_frame).
+    module subroutine prepare_world_text_pipelines(self, scene, use_air)
+        class(scene_renderer), intent(inout) :: self
+        type(frame_scene), intent(in) :: scene
+        logical, intent(in) :: use_air
+
+        type(c_ptr) :: pipeline
+        integer :: i
+
+        if (.not. associated(scene%world_texts)) return
+        do i = 1, size(scene%world_texts)
+            associate (text => scene%world_texts(i))
+                if (text%count <= 0 .or. .not. c_associated(text%texture)) cycle
+                if (text%first + text%count > MAX_WORLD_GLYPHS) cycle
+                pipeline = world_text_pipeline(self, text%kind, use_air)
+            end associate
+        end do
+    end subroutine prepare_world_text_pipelines
 
 end submodule renderer_world_text
