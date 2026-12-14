@@ -1,0 +1,15 @@
+#!/bin/sh
+# Starter eines Pakets (tools/package_project.py setzt @NAME@ ein). Das Paket bleibt unverändert: FEN_ROOT nennt das
+# Paket als Engine-Wurzel, FEN_WRITE_DIR den Benutzerordner für alles, was ein Lauf schreibt (Spielstände, Fotos,
+# Abzüge). Ohne FEN_WRITE_DIR hielte die Engine ein beschreibbares Paket mit build/ für einen Checkout und schriebe
+# hinein; deshalb setzt der Starter es immer.
+set -eu
+package=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+base=${XDG_DATA_HOME:-${HOME:?HOME fehlt}/.local/share}
+case "$base" in /*) ;; *) echo 'XDG_DATA_HOME muss absolut sein' >&2; exit 2 ;; esac
+umask 077
+FEN_WRITE_DIR="$base/fen/userdata/@NAME@"
+mkdir -p "$FEN_WRITE_DIR"
+FEN_ROOT=$package
+export FEN_ROOT FEN_WRITE_DIR
+exec "$package/@NAME@" --release --game "$package/project/@NAME@" "$@"

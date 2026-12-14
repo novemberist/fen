@@ -83,7 +83,7 @@ module project
     integer, parameter, public :: DEV_KEYS_ANY = -2, DEV_KEYS_OFF = -1, DEV_KEYS_INVALID = -3
 
     ! Vorgaben der Projektdatei, die read_project ohne Zeile setzt (auch project_default meldet sie von hier).
-    character(len=*), parameter :: DEFAULT_TITLE = "Fortran Game Engine"
+    character(len=*), parameter :: DEFAULT_TITLE = "Fen"
     character(len=*), parameter :: DEFAULT_SCRIPT = "scripts/main.fnl"
     ! Vorgabe von background-fps für Anwendungen unter applications/ (Spiele: 0). Dieselbe Regel gilt beim Start
     ! (app/main.f90) und im Einstellungsformular (project_default), deshalb steht sie hier an einer Stelle.
@@ -616,7 +616,7 @@ contains
         if (allocated(root)) directory = root
     end function game_directory
 
-    ! Relative Schreibpfade nutzen dieselbe Laufumgebung wie der Paketstarter (dort unter XDG).
+    ! Relative Schreibpfade liegen unter der Schreibwurzel (im Paket FEN_WRITE_DIR, sonst build/ des Projekts).
     ! Ohne Aufruf wird weder ein Verzeichnis angelegt noch eine Datei geöffnet.
     function save_directory(name, create) result(directory)
         character(len=*), intent(in) :: name

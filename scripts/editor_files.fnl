@@ -215,6 +215,8 @@
   (tset callbacks "script-selection" (fn [path from to] (tset (frame-state) :pending-select [path from to])))
   ;; Anlegen (Datei → Neu ▸, Neu ▸ im Projektbaum, Als Vorlage speichern, Neues Projekt).
   (new-ui.install callbacks frame-state given)
+  ;; Datei → Exportieren … (Fenster, Packer als Auftrag).
+  ((. (require :editor_export_ui) :install) callbacks frame-state given)
   true)
 
 (fn inside? [element root]
@@ -241,7 +243,9 @@
                 (set f.browser-part nil))))))))
 
 (fn step [f]
-  "Eine gemerkte Auswahl im Skripteditor gilt, sobald sein Editor steht (er entsteht beim ersten Zeigen)."
+  "Eine gemerkte Auswahl im Skripteditor gilt, sobald sein Editor steht (er entsteht beim ersten Zeigen); dazu der
+  Ablauf eines Exports."
+  ((. (require :editor_export_ui) :step) f)
   (track-browser f)
   (let [pending f.pending-select
         editor (and pending (code-ui.editor-at f (. pending 1)))]

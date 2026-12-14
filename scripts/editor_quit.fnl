@@ -31,7 +31,10 @@
   "Beenden: sofort ohne ungespeicherte Dokumente, sonst die Rückfrage (ein zweiter Wunsch bei offenem Dialog tut
   nichts). Liefert true, wenn der Editor endet."
   (let [dirty (dirty-entries f)]
-    (if (= (length dirty) 0)
+    ;; Läuft ein Export, fragt zuerst „abbrechen und beenden?“ (editor_export_ui).
+    (if ((. (require :editor_export_ui) :hold-quit?) f)
+        false
+        (= (length dirty) 0)
         (do (engine.quit) true)
         (do
           (when (not (and f.quit-dialog (not f.quit-dialog.closed)))

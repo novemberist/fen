@@ -396,6 +396,8 @@
         ((. (require :editor_quit) :request) f)
         (new-ui.handle-command f id)
         true
+        ((. (require :editor_export_ui) :handle-command) f id)
+        true
         (when (not (scene-ui.handle-command f id))
           (set-message f (t :app.frame.unknown_command {:id (tostring id)}))))
     (set f.revision (+ f.revision 1))
@@ -529,6 +531,8 @@
   (scene-ui.register-commands)
   ;; Datei → Neu ▸ …, Neues Projekt …, Szene → Als Vorlage speichern ….
   (new-ui.register-commands)
+  ;; Datei → Exportieren … (nur im Entwicklungsmodus).
+  ((. (require :editor_export_ui) :register-commands))
   ;; Menüleiste: editor_menus.fnl (Titel, Folge, Trenner, Untermenüs); die Gruppen hier gelten nur ohne sie.
   ;; „Umgebung öffnen“ der vorderen Szene.
   ((. (require :editor_environment) :register-commands))

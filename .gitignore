@@ -3,3 +3,4 @@ __pycache__/
 /.claude/
 /src/script/script_api.f90
 /scripts/engine_c.lua
+/examples/*/dist/

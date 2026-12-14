@@ -84,11 +84,13 @@ program fen
     character(len=*), parameter :: VERSION = "0.1.0"
 
     ! Die Optionen des Hauptprogramms. Eine Zeile, die mit „--“ beginnt, nennt eine Option, ihre Werte und nach
-    ! wenigstens zwei Leerzeichen die Beschreibung; Zeilen, die mit Leerzeichen beginnen, setzen sie fort. Wer eine
-    ! Option einbaut, trägt sie hier ein (Tabelle und read_arguments gehören zusammen).
+    ! wenigstens zwei Leerzeichen die Beschreibung (die Zeile „verzeichnis“ den Wert ohne Option); Zeilen, die mit
+    ! Leerzeichen beginnen, setzen sie fort. Wer eine Option einbaut, trägt sie hier ein (Tabelle und read_arguments
+    ! gehören zusammen).
     character(len=*), parameter :: HELP(*) = [character(len=128) :: &
         "--help                diese Liste drucken und beenden", &
-        "--version             Name und Fassung drucken und beenden", &
+        "--version             Name und Fassung drucken, in einer Installation (build.sh install) dazu Commit und", &
+        "                      Profil, und beenden", &
         "--frames n            nach n Frames beenden (für Prüfläufe); gibt am Ende Frame-Zeiten und Cache-Zahlen aus", &
         "--frame-log datei     Zeitabschnitte je Bild als CSV unter build/ schreiben (Millisekunden)", &
         "--load-log datei      Ladeabschnitte bis zur ersten Bildabgabe als CSV unter build/ schreiben (Sekunden)", &
@@ -161,6 +163,8 @@ program fen
         "--game verzeichnis    startet das Spiel in diesem Verzeichnis (mit project.game, scripts/ und assets/); Assets und", &
         "                      --script gelten dann relativ dazu; fehlt das Skript dort,", &
         "                      gilt das unter scripts/ der Engine", &
+        "verzeichnis           ohne Option davor: wie --game verzeichnis (fen <projekt>); mit --editor öffnet der", &
+        "                      Editor dieses Projekt (fen <projekt> --editor wie fen --editor <projekt>)", &
         "--editor [verzeichnis]  startet den Editor; mit Verzeichnis (mit project.game) öffnet er dieses Projekt, ohne", &
         "                      die Projektwahl. Fenster 1280 × 720 mit eigener Leiste, Zeichnen nur bei Änderung,", &
         "                      Entwicklertasten nur mit Strg+Umschalt; --script nimmt ein Drehbuch statt des Editors", &
@@ -201,6 +205,8 @@ program fen
     logical :: script_explicit
     ! --editor: Start des Editors (scripts/editor.fnl) mit seinen Fenstereinstellungen statt einer Projektdatei.
     logical :: editor_mode
+    ! Ob das Projekt ohne Option davor genannt war (fen <projekt>).
+    logical :: positional_project
     ! Die Option, die den Arbeitsbereich nannte (für die Fehlermeldung).
     character(len=8) :: workspace_option
     character(len=:), allocatable :: frame_log_path, load_log_path
@@ -1689,6 +1695,7 @@ contains
         listen_name = ""
         mcp_server = .false.
         editor_mode = .false.
+        positional_project = .false.
         workspace_option = "--open"
         listening = .false.
         made_directory = ""
@@ -1934,14 +1941,27 @@ contains
                 call print_help()
                 stop
             case ("--version")
-                print '(a)', "fen " // VERSION
+                call print_version()
                 stop
             case default
-                print '(3a)', "Unbekannte Option: ", trim(argument), " (--help nennt alle)"
-                error stop 2
+                ! Ein Wert ohne Option davor ist das Projekt, wie mit --game.
+                if (argument(1:1) /= "-" .and. len(game_directory) == 0) then
+                    argument_index = argument_index - 1
+                    game_directory = text_value("--game")
+                    positional_project = .true.
+                else
+                    print '(3a)', "Unbekannte Option: ", trim(argument), " (--help nennt alle)"
+                    error stop 2
+                end if
             end select
             argument_index = argument_index + 1
         end do
+        ! fen <projekt> --editor öffnet das Projekt im Editor wie fen --editor <projekt> (godot -e <pfad>).
+        if (editor_mode .and. positional_project .and. len(workspace_argument) == 0) then
+            workspace_argument = game_directory
+            workspace_option = "--editor"
+            game_directory = ""
+        end if
 
         if (len(load_log_path) > 0) then
             if (load_log_path == frame_log_path) error stop "--load-log und --frame-log brauchen verschiedene Dateien"
@@ -2094,7 +2114,7 @@ contains
     subroutine print_help()
         integer :: i
 
-        print '(a)', "Aufruf: ./run.sh [-- Optionen]   oder   fen [Optionen]"
+        print '(a)', "Aufruf: ./run.sh [-- Optionen]   oder   fen [Optionen] [projekt]"
         do i = 1, size(HELP)
             print '(2a)', "  ", trim(HELP(i))
         end do
@@ -2106,6 +2126,33 @@ contains
         print '(a)', "  eine Notiz dazu in der Konsole: (note ""Tür schwingt falsch"")."
         print '(a)', "Ohne Fenster und Ton: SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy FEN_UNATTENDED=1 davor."
     end subroutine print_help
+
+    ! Druckt Name und Fassung; eine Installation nennt dazu Commit und Profil aus build/version unter FEN_ROOT
+    ! (geschrieben von build.sh install). Läuft vor enter_roots, darum über die Variable statt des Arbeitsverzeichnisses.
+    subroutine print_version()
+        character(len=:), allocatable :: root
+        character(len=256) :: line
+        integer :: length, status, unit
+
+        call get_environment_variable("FEN_ROOT", length=length, status=status)
+        if (status /= 0 .or. length == 0) then
+            print '(a)', "fen " // VERSION
+            return
+        end if
+        allocate(character(len=length) :: root)
+        call get_environment_variable("FEN_ROOT", root)
+        line = ""
+        open (newunit=unit, file=root // "/build/version", action="read", status="old", iostat=status)
+        if (status == 0) then
+            read (unit, '(a)', iostat=status) line
+            close (unit)
+        end if
+        if (len_trim(line) == 0) then
+            print '(a)', "fen " // VERSION
+        else
+            print '(a)', "fen " // VERSION // " (" // trim(line) // ")"
+        end if
+    end subroutine print_version
 
     ! Liest den Wert hinter der Option an der Stelle argument_index als ganze Zahl im Bereich lowest..highest.
     function integer_value(option, lowest, highest) result(value)

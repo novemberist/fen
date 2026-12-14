@@ -29,6 +29,140 @@ if [ "${1:-}" = --profile-flags ]; then
     exit 0
 fi
 
+# Installiert die Engine als schreibgeschützte Engine-Wurzel; Aufbau und Starter siehe unten.
+#   ./build.sh install [--prefix p] [--program datei]
+# Ohne --program baut es zuerst im Profil $PROFILE (Vorgabe hier dist); --program übernimmt ein schon gebautes Programm
+# dieses Checkouts (Profil dann wie $PROFILE angegeben) samt den übersetzten Skripten und Shadern, ohne zu bauen.
+# Ob ein Eintrag unter versions/ eine Fassung von install_engine ist: Name <Datum>-<Zeit>-<Commit>[-dirty][-PID],
+# Ordner (kein Verweis) mit build/version.
+own_version() {
+    [[ "$(basename "$1")" =~ ^[0-9]{8}-[0-9]{6}-([0-9a-f]+|none)(-dirty)?(-[0-9]+)?$ ]] && [ -d "$1" ] && [ ! -L "$1" ] \
+        && [ -f "$1/build/version" ]
+}
+# Ob ein Eintrag die Bühne eines abgebrochenen Laufs ist: .<Fassung>.<PID>, Ordner.
+own_stage() {
+    [[ "$(basename "$1")" =~ ^\.[0-9]{8}-[0-9]{6}-([0-9a-f]+|none)(-dirty)?(-[0-9]+)?\.[0-9]+$ ]] && [ -d "$1" ] \
+        && [ ! -L "$1" ]
+}
+install_engine() {
+    local prefix="${HOME:?}/.local/opt/fen" program= profile="${PROFILE:-dist}" commit name stage previous source
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --prefix) prefix="${2:?--prefix erwartet ein Verzeichnis}"; shift 2 ;;
+            --program) program="${2:?--program erwartet ein Programm}"; shift 2 ;;
+            *) echo "build.sh install: unbekanntes Argument $1 (--prefix, --program)" >&2; exit 2 ;;
+        esac
+    done
+    profile_flag_of "$profile" > /dev/null || { echo "Unbekanntes PROFILE: $profile" >&2; exit 2; }
+    if [ -z "$program" ]; then
+        PROFILE="$profile" ./build.sh
+        program="$(PROFILE="$profile" FPM_COMMAND=run ./build.sh fen --runner echo | tail -1)"
+    fi
+    [ -x "$program" ] || { echo "build.sh install: kein Programm $program" >&2; exit 1; }
+    program="$(readlink -f "$program")"
+    [ -s build/scripts/_layer_names.lua ] && [ -e build/shaders/.stamp ] \
+        || { echo "build.sh install: Skripte oder Shader nicht übersetzt (erst ./build.sh)" >&2; exit 1; }
+    mkdir -p "$prefix/versions" "$prefix/bin"
+    prefix="$(cd "$prefix" && pwd)"
+    case "$prefix" in *\'*|*$'\n'*) echo "build.sh install: Ziel mit ' oder Zeilenumbruch" >&2; exit 2 ;; esac
+    # Unter versions/ liegen nur eigene Fassungen (Name nach own_version, Datei build/version) und Bühnen
+    # abgebrochener Läufe (.<Fassung>.<PID>). Alles andere gehört jemand anderem: nicht installieren, nichts löschen.
+    for source in "$prefix"/versions/* "$prefix"/versions/.[!.]*; do
+        [ -e "$source" ] || [ -L "$source" ] || continue
+        own_version "$source" || own_stage "$source" || {
+            echo "build.sh install: $source gehört nicht zur Installation; anderes --prefix wählen oder es entfernen" >&2
+            exit 2
+        }
+    done
+    # Während des Kopierens baut niemand in diesem Verzeichnis.
+    exec 8> build/.lock
+    flock 8
+    commit="$(git rev-parse --short=12 HEAD 2> /dev/null || echo none)"
+    # Schmutzig: geänderte verfolgte Dateien oder nicht verfolgte unter dem, was die Installation kopiert.
+    if [ -n "$(git status --porcelain --untracked-files=no 2> /dev/null)" ] \
+        || [ -n "$(git status --porcelain --untracked-files=all -- scripts assets examples docs tools README.md \
+                   LICENSE.md 2> /dev/null)" ]; then
+        commit="$commit-dirty"
+    fi
+    name="$(date +%Y%m%d-%H%M%S)-$commit"
+    [ ! -e "$prefix/versions/$name" ] || name="$name-$$"
+    stage="$prefix/versions/.$name.$$"
+    trap 'chmod -R u+w "$stage" 2> /dev/null; rm -rf "$stage"' EXIT
+    mkdir -p "$stage/build/scripts" "$stage/build/shaders" "$stage/build/editor" "$stage/scripts" "$stage/vendor" \
+        "$stage/tools"
+    cp "$program" "$stage/fen"
+    # Engine-Schichten (übersetzt und als Quelle für den Entwicklungsmodus) ohne Prüfskripte, Spielwiesen, Messungen.
+    find build/scripts -maxdepth 1 -name '*.lua' ! -name 'test_*' ! -name 'play_*' ! -name 'bench_*' \
+        -exec cp -t "$stage/build/scripts" {} +
+    find scripts -maxdepth 1 -type f \( -name '*.fnl' -o -name '*.lua' \) ! -name 'test_*' ! -name 'play_*' \
+        ! -name 'bench_*' -exec cp -t "$stage/scripts" {} +
+    cp build/shaders/*.spv "$stage/build/shaders/"
+    cp build/editor/script_function_table.lua "$stage/build/editor/"
+    cp -r assets "$stage/"
+    # Beispiele als Vorlagen des Editors, ohne ihre Prüfskripte und Bauausgaben.
+    cp -r examples "$stage/"
+    find "$stage/examples" \( -path '*/scripts/test_*' -o -path '*/scripts/*_check*' -o -name build \
+        -o -path "$stage/examples/*/dist" \) -prune -exec rm -rf {} +
+    # Der Packer samt Übersetzer läuft auch aus der Installation (tools/package.sh <projekt> --program <wurzel>/fen).
+    cp tools/package.sh tools/package_project.py tools/package_start.sh.in tools/fennel_compile.lua \
+        tools/fennel_globals.lua "$stage/tools/"
+    mkdir -p "$stage/docs"
+    find docs -maxdepth 1 -type f -exec cp -t "$stage/docs" {} +
+    for source in README.md LICENSE.md; do
+        [ ! -e "$source" ] || cp "$source" "$stage/"
+    done
+    # Fennel fest in der Installation: dieselbe Datei, die die Engine im Checkout fände (scripting.f90).
+    for source in vendor /usr/share/lua/5.5 /usr/share/lua/5.4 /usr/share/lua/5.3 /usr/share/lua/5.1; do
+        if [ -e "$source/fennel.lua" ]; then cp "$source/fennel.lua" "$stage/vendor/"; break; fi
+    done
+    [ -e "$stage/vendor/fennel.lua" ] || { echo "build.sh install: fennel.lua nicht gefunden" >&2; exit 1; }
+    # Lizenz von Fennel neben die Datei: Kopfzeilen der Datei (SPDX: MIT, Rechteinhaber) und der MIT-Text aus LICENSE.md
+    # (ab „Permission is hereby granted“ bis zum Ende des Haftungsausschlusses).
+    grep -q '^-- SPDX-License-Identifier: MIT$' "$stage/vendor/fennel.lua" \
+        || { echo "build.sh install: Lizenz von fennel.lua unbekannt (keine Zeile SPDX-License-Identifier: MIT)" >&2; exit 1; }
+    { echo "Fennel (vendor/fennel.lua): MIT License"; echo
+      sed -n 's/^-- SPDX-FileCopyrightText: /Copyright (c) /p' "$stage/vendor/fennel.lua" | head -1; echo
+      sed -n '/^Permission is hereby granted/,/^SOFTWARE\.$/p' LICENSE.md; } > "$stage/vendor/fennel-LICENSE.txt"
+    printf 'Commit %s, Profil %s\n' "$commit" "$profile" > "$stage/build/version"
+    chmod -R a-w "$stage"
+    mv -T "$stage" "$prefix/versions/$name"
+    trap - EXIT
+    # Tausch über einen Verweis: Laufende Programme behalten ihre Version (der Starter löst ihn beim Start auf).
+    previous="$(readlink "$prefix/current" 2> /dev/null || true)"
+    ln -sfn "versions/$name" "$prefix/.current.$$"
+    mv -T "$prefix/.current.$$" "$prefix/current"
+    # Starter: setzt FEN_ROOT auf die aufgelöste Version und ruft deren Programm.
+    cat > "$prefix/bin/.fen.$$" <<EOF
+#!/usr/bin/env bash
+# Starter der installierten Engine (geschrieben von build.sh install): fen [Optionen] [projekt].
+set -euo pipefail
+root="\$(readlink -f '$prefix/current')"
+FEN_ROOT="\$root" exec "\$root/fen" "\$@"
+EOF
+    chmod a+rx,a-w "$prefix/bin/.fen.$$"
+    mv -T "$prefix/bin/.fen.$$" "$prefix/bin/fen"
+    # Die vorige Version bleibt für Programme, die noch laufen; ältere eigene fallen weg (nur Name und Marke einer
+    # Fassung, die oben geprüft sind).
+    for source in "$prefix"/versions/*; do
+        case "$source" in */"$name"|*/"${previous#versions/}") continue ;; esac
+        own_version "$source" || continue
+        chmod -R u+w "$source"
+        rm -rf "$source"
+    done
+    # Bühnen abgebrochener Läufe (die Sperre schließt einen laufenden aus).
+    for source in "$prefix"/versions/.[!.]*; do
+        own_stage "$source" || continue
+        chmod -R u+w "$source"
+        rm -rf "$source"
+    done
+    echo "Installiert: $prefix/versions/$name (Commit $commit, Profil $profile); Starter $prefix/bin/fen"
+}
+if [ "${1:-}" = install ]; then
+    shift
+    install_engine "$@"
+    exit 0
+fi
+
 profile="${PROFILE:-debug}"
 profile_flags="$(profile_flag_of "$profile")" || { echo "Unbekanntes PROFILE: $profile (debug, release, dist, sanitize, temps)" >&2; exit 2; }
 
@@ -522,8 +656,11 @@ fi
 command="${FPM_COMMAND:-build}"
 # -rdynamic exportiert die bind(C)-Prozeduren, damit die LuaJIT-FFI sie findet.
 fpm=(fpm)
+# dist erzwingt dieselbe CPU-Grenze auch für den C-Anteil des SDL-Bindings.
+c_flags=()
+[ "$profile" != dist ] || c_flags=(--c-flag "-O3 -march=x86-64-v2 -mtune=generic")
 if [ "$command" = build ]; then
-    exec "${fpm[@]}" build --flag "$profile_flags" --link-flag "-rdynamic" "$@"
+    exec "${fpm[@]}" build --flag "$profile_flags" --link-flag "-rdynamic" "${c_flags[@]}" "$@"
 fi
 # run und test: erst unter der Sperre bauen, dann die Sperre zurückgeben und starten.
 before=()
@@ -531,7 +668,7 @@ for argument in "$@"; do
     [ "$argument" != "--" ] || break
     before+=("$argument")
 done
-"${fpm[@]}" "$command" --flag "$profile_flags" --link-flag "-rdynamic" "${before[@]}" --runner true > /dev/null
+"${fpm[@]}" "$command" --flag "$profile_flags" --link-flag "-rdynamic" "${c_flags[@]}" "${before[@]}" --runner true > /dev/null
 flock -u 8
 exec 8>&-
-exec "${fpm[@]}" "$command" --flag "$profile_flags" --link-flag "-rdynamic" "$@"
+exec "${fpm[@]}" "$command" --flag "$profile_flags" --link-flag "-rdynamic" "${c_flags[@]}" "$@"

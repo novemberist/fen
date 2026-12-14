@@ -157,7 +157,7 @@
   (not= nil (project-info path)))
 
 ;; Erste Zeile von MANIFEST.txt in einem Paket der Engine.
-(local PACKAGE-MARKER "Fortran Game Engine Package 1")
+(local PACKAGE-MARKER "Fen Package 1")
 
 (fn package-folder? [directory entries]
   "Ob directory ein exportiertes Paket ist (MANIFEST.txt mit der Paketmarke in der ersten Zeile). Der Export

@@ -8,9 +8,10 @@
 ! weiter), und der Renderer zeichnet es als Standbild (ohne die anpassende Belichtung fortzuschreiben). Das Modul
 ! hält nur die Liste der Wünsche; es fasst nichts vom Zustand der Welt an.
 !
-! Wohin Skripte schreiben: nur in das Verzeichnis der Bildschirmfotos, im Entwicklungsmodus build/screenshots/, mit
-! --release (Paket eines Spiels) screenshots/ neben dem Spiel; der Name darf Unterverzeichnisse nennen, aber weder
-! nach oben noch nach außen führen. So überschreibt kein Skript ein Asset oder ein Vergleichsbild.
+! Wohin Skripte schreiben: nur in das Verzeichnis der Bildschirmfotos, mit Schreibwurzel (Paket: Benutzerordner aus
+! FEN_WRITE_DIR; Projekt außerhalb der Engine: dessen build/) <Schreibwurzel>/screenshots/, sonst im Entwicklungsmodus
+! build/screenshots/ und mit --release screenshots/ im Arbeitsverzeichnis; der Name darf Unterverzeichnisse nennen,
+! aber weder nach oben noch nach außen führen. So überschreibt kein Skript ein Asset oder ein Vergleichsbild.
 module api_capture
     use, intrinsic :: iso_c_binding, only: c_bool, c_double, c_float, c_int, c_loc, c_ptr
     use :: images, only: CHANNELS, decoded_image, decode_file

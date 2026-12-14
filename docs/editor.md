@@ -146,7 +146,7 @@ Fenster. Ist ein Menü doch höher als das Fenster, zeigt es oben und unten Pfei
 
 | Menü | Inhalt |
 |---|---|
-| Datei | **Neu ▸** (Neue Szene, Neues Material, Neue Knotengruppe, Neue Umgebung, Neues Skript), Öffnen, **Zuletzt geöffnet ▸** (Geschlossenen Reiter wieder öffnen, die zuletzt geöffneten Dateien, Liste leeren), Neues Projekt, Aktualisieren, Speichern, Speichern unter, Alle speichern, Schließen, Alle schließen, Beenden |
+| Datei | **Neu ▸** (Neue Szene, Neues Material, Neue Knotengruppe, Neue Umgebung, Neues Skript), Öffnen, **Zuletzt geöffnet ▸** (Geschlossenen Reiter wieder öffnen, die zuletzt geöffneten Dateien, Liste leeren), Neues Projekt, Aktualisieren, Exportieren …, Speichern, Speichern unter, Alle speichern, Schließen, Alle schließen, Beenden |
 | Bearbeiten | Rückgängig, Wiederholen, Ausschneiden, Kopieren, Einfügen, Als Geschwister einfügen, Kennung kopieren, Duplizieren, Löschen, Umbenennen, In Knotengruppe umwandeln (Materialreiter), Suchen, In Dateien suchen, Gehe zu Zeile …, Zeilen kommentieren, Einstellungen |
 | Szene | Neue Entity (auch als Kind), Reflexionsprobe, Eltern lösen, Auf Eltern zurücksetzen, **Reihenfolge ▸** (Nach oben schieben, Nach unten schieben), Komponente hinzufügen/entfernen, **Isolieren ▸** (Isoliert bearbeiten, Isolieren verlassen, Kontext sichtbar), **Werkzeug ▸** (Auswählen, Verschieben, Drehen, Skalieren, Lokaler Raum, Raum der Wurzel, Einrasten), Licht backen, Als Vorlage speichern, Szene öffnen, Vorlage öffnen, Umgebung öffnen |
 | Ansicht | Befehlspalette, Szene, Ansichtsbereich, Inspektor, Konsole, Fennel-Eingabe, Gliederung, Textvorschau, Statuszeile, Ablenkungsfreier Modus, Aufteilung zurücksetzen |
@@ -949,6 +949,22 @@ laufenden Spiels:
   Spiel nicht oder mit einem Fehler, bleibt der letzte Stand stehen, und die Zeile unter dem Baum nennt den Grund.
 - Endet das Spiel, verschwindet der Umschalter, und der Bereich zeigt wieder die Szene.
 - Ein Projekt ohne Skript lauscht nicht; dann gibt es den Umschalter nicht.
+
+## Exportieren
+
+**Datei → Exportieren …** packt das offene Projekt wie Godots „Projekt → Exportieren“ in einen Ordner, der ohne
+Engine-Checkout startet (`start.sh`; Inhalt und Start: [Projekte ausliefern](projekte-ausliefern.md)). Sind Dokumente
+ungespeichert, fragt der Befehl zuerst (der Export packt den gespeicherten Stand). Das Fenster fragt nur den Ordner:
+leer gilt `dist/<Name>` im Projekt, ein relativer Pfad zählt ab dem Projekt; darunter steht das aufgelöste Ziel.
+„Exportieren“ (oder Eingabe im Feld) startet den Packer `tools/package.sh` der Engine als eigenen Prozess. Im Checkout
+baut er das Programm im Profil `dist` (läuft auf anderen Linux-Rechnern mit x86-64-v2) und braucht deshalb beim ersten
+Mal Minuten; in einer installierten Engine nimmt er das laufende Programm. Das Fenster zeigt die sechs Schritte mit
+Dauer, jede Zeile des Packers steht mit „Export:“ in der Konsole. „Im Hintergrund“ schließt nur das Fenster (die
+Statuszeile nennt den Schritt, der Befehl zeigt den Fortschritt wieder), „Abbrechen“ beendet den Packer, und das
+vorige Paket bleibt unverändert; ebenso nach 30 Minuten. Scheitert der Export, nennt das Fenster Schritt, Meldung und
+einen Hinweis (etwa „Der Ordner enthält anderes“); nach einem Erfolg steht ein geänderter Ordner als `export-path` in
+`project.game` (Strg+Z nimmt ihn zurück). Beenden während eines Exports fragt zuerst. Den Befehl gibt es nur im
+Entwicklungsmodus und wenn die Engine den Packer hat, nicht mit `--release` und nicht in einem Paket.
 
 ## Konsole und Statuszeile
 

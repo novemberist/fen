@@ -55,6 +55,19 @@ Konsole und Einstellungsfenster: `editor-spielen.md`. Handbuch für Nutzer: `doc
   mit `engine.window-close-requested?` (Fortran: `frame_set_close_asks` in `window_frame.f90`, Fall
   `SDL_EVENT_WINDOW_CLOSE_REQUESTED` in `platform.f90`). Ein Signal (SIGTERM) beendet weiter sofort.
 
+## Export
+
+- Datei → Exportieren … (`file.export`): `editor_export_ui` (Fenster Angaben, Fortschritt, Ende; Auftrag über
+  `engine.job-start` und den einen Auftragsplatz `editor_job_slot`), `editor_export` ohne Engine (Zeilen des Packers
+  deuten, Stand eines Laufs, Ziel und Argumente, Hinweise). Eingehängt in `editor_app_commands` (Anmelden,
+  Ausführen), `editor_files` (`install`, `step`), `editor_quit` (`hold-quit?`), `editor_menus`.
+- Packer `tools/package.sh` relativ zur Engine-Wurzel (FEN_ROOT ist das Arbeitsverzeichnis); ohne ihn oder ohne
+  Entwicklungsmodus wird der Befehl nicht angemeldet. Ohne `build.sh` (Installation) geht das laufende Programm als
+  `--program` mit, im Checkout baut der Packer im Profil `dist`. Ausgabe nach `<W>tmp/export/<Name>.log`.
+- Die Hinweise (`HINTS`) hängen am Wortlaut der Fehler in `tools/package_project.py`; das Drehbuch prüft ihn.
+- Nach einem Erfolg kommt ein geänderter Ordner als `export-path` über die Sitzung in `project.game` (Rückgängig);
+  ein gescheiterter Versuch schreibt nichts.
+
 ## Bewusst nicht im Editor
 
 Pinsel- und Kachelbearbeitung, Atlas, Oberflächen- und Dialogdesigner, Fenster des Systems je Reiter, die im Editor
@@ -75,6 +88,11 @@ bekommen weder Code noch Vorkehrungen; Sprachschlüssel und Symbole dazu sind ni
   später kommt. Die Hilfe druckt „<name>: alle <n> Prüfungen bestanden“ oder die Fehler und beendet.
 - Gruppen kopieren das Beispiel nach `build/check/<gruppe>/project` und setzen `FEN_WRITE_DIR` auf ein eigenes
   Verzeichnis: So berührt kein Lauf die Einstellungen des Nutzers oder das Beispiel selbst.
+- `editor_export` (`scripts/test_editor_export.fnl`): Export einer Kopie von `crystal_hunt` mit dem echten Packer
+  (`--program` = Programm des Prüflaufs) bis zum Paket, das danach startet; Fehler mit fremdem Zielordner; Abbruch
+  und Beenden während eines Exports mit einem Ersatzpacker, dessen Kind nur das Signal an die Gruppe beendet.
+  Gegenproben (jede lässt die Gruppe scheitern): Menüeintrag, Schritt-Einhängung, Zeilenmuster, Merken des Ordners,
+  `job-stop`, Wortlaut im Packer, Kind des Ersatzpackers außerhalb der Gruppe (`setsid`).
 - `editor_frame`: Projektwahl ohne Projekt, dort „Neues Projekt …“ (das neue Projekt öffnet mit seiner Startszene und
   startet danach als Spiel ohne Skriptfehler) und Hilfe → Handbuch (`help.manual`, Reiter `docs/editor.md`); mit `examples/crystal_hunt` Baum, Menüs, Befehle, Duplizieren,
   Speichern (Datei hat eine Entity mehr), Rückgängig und Speichern (wieder gleich); Bild gegen

@@ -24,7 +24,10 @@
             ;; Code „Open Recent ▸ Reopen Closed Editor“; Godot hat beides einzeln im Menü „Szene“). So bleibt das Menü
             ;; bei 16 Zeilen (Regel in test_editor_frame); „Aktualisieren“ steht bei den Projektbefehlen.
             "file.open" {:label (t :app.frame.recent_menu) :items (recent-files.menu-items)} :separator
+            ;; „Exportieren …“ in einem eigenen Abschnitt nach den Projektbefehlen (Godot: Projekt → Exportieren …;
+            ;; Unity: File → Build Profiles).
             "file.new-project" "file.refresh" :separator
+            "file.export" :separator
             "file.save" "file.save-as" "file.save-all" :separator
             "file.close" "file.close-all" :separator
             "file.quit"]}

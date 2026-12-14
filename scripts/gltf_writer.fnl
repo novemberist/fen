@@ -73,7 +73,7 @@
 (fn document [options]
   "Ein leeres Dokument. options: generator (Text in asset.generator), extras (Tabelle für asset.extras), copyright."
   (let [options (or options {})
-        asset {:version "2.0" :generator (or options.generator "Fortran Game Engine")}]
+        asset {:version "2.0" :generator (or options.generator "Fen")}]
     (when options.copyright (set asset.copyright options.copyright))
     (when options.extras (set asset.extras options.extras))
     {:json {: asset} :bin [] :bin-size 0 :buffers [] :views [] :used {} :required {} :roots (array [])}))
