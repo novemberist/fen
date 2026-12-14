@@ -175,4 +175,15 @@
  :set-escape-quits c.engine_set_escape_quits
  :quit c.engine_quit
  :set-paused c.engine_set_paused
- :paused? c.engine_paused}
+ :paused? c.engine_paused
+ ;; Fennel im laufenden Programm auswerten (Editor-Konsole). Die Brücke steht in scripts/dev_bootstrap.lua und gibt es
+ ;; nur im Entwicklungsmodus; `--release` liefert false und den Grund.
+ :eval-available? (fn []
+                    "Ob eval Fennel auswerten kann; das gibt es nur im Entwicklungsmodus."
+                    (not= nil (. _G :engine_eval_fennel)))
+ :eval (fn [source]
+         "Wertet Fennel-Quelltext im laufenden Programm aus. Nur im Entwicklungsmodus, sonst false und der Grund."
+         (let [bridge (. _G :engine_eval_fennel)]
+           (if bridge
+               (bridge source)
+               (values false "nur im Entwicklungsmodus"))))}

@@ -5,10 +5,10 @@
 ;; Hintergrund wie jedes Popup.
 ;;
 ;;   (local menus (require :ui_widgets_menus))
-;;   (local leiste (menus.bar {:root root :routes routes :root-name :haupt :parent root
+;;   (local leiste (menus.bar {:root root :routes routes :root-name :main :parent root
 ;;                             :rect [40 40 600 34] :font fonts.body :size 13 :on-action "menue-aktion"
 ;;                             :items [{:label "Datei" :items [{:id "neu" :label "Neu" :shortcut "Strg+N"}]}]}))
-;;   (menus.button {:root root :routes routes :root-name :haupt :parent root :rect [40 100 140 34]
+;;   (menus.button {:root root :routes routes :root-name :main :parent root :rect [40 100 140 34]
 ;;                  :text "Optionen" :items [...] :font fonts.body :on-action "menue-aktion"})
 ;;   (menus.context {:point [300 300] :items [...] :area [1280 720] :font fonts.body :on-action "menue-aktion"})
 ;;
@@ -211,7 +211,7 @@
   Öffnen gewählt ist); :pointer (mit dem Zeiger geöffnet: im Standardthema keine Zeile gewählt); :on-type
   (Rückrufname: Getipptes schließt das Menü und geht als Text an den Rückruf, wie das Tippen im Hinzufügen-Menü von
   Blender; ohne die Angabe schließt Getipptes das Menü nicht)."
-  (let [prefix (.. "menue-" (tostring (next-counter)))
+  (let [prefix (.. "menu-" (tostring (next-counter)))
         area options.area
         max-height (or options.max-height (- (. area 2) 16))
         plan (panel.plan options.items {:prefix prefix :font options.font :size options.size
@@ -295,7 +295,7 @@
   ohne Hover-Fläche, gewählt als Band), :title-full-height (Titel über die volle Höhe der Leiste) und die Optionen
   des Menüs aus open-popup (:band-under :item-role :band-role :overflow-arrows). Liefert den Eintrag."
   (let [opts (or options {})
-        name (or opts.name (.. "leiste-" (tostring (next-counter))))
+        name (or opts.name (.. "bar-" (tostring (next-counter))))
         prefix (.. name "-" (tostring (next-counter)))
         description (bar-description {:prefix prefix :rect (or opts.rect [0 0 600 (metrics.get :toolbar-height)])
                                       :items (or opts.items []) :font opts.font :size opts.size
@@ -303,7 +303,7 @@
         ids (or opts.ids {})
         routes (or opts.routes {:shortcuts {} :edits {}})]
     (ui.build-under description {:parent opts.parent :ids ids :routes routes})
-    (widgets.ensure-root (or opts.root-name :haupt) opts.root routes {:watch :menu-bar})
+    (widgets.ensure-root (or opts.root-name :main) opts.root routes {:watch :menu-bar})
     (let [area (or opts.area
                    (let [(_ _ rw rh) (engine.element-rect opts.root)] [rw rh]))
           titles []
@@ -459,7 +459,7 @@
         ids (or opts.ids {})
         routes (or opts.routes {:shortcuts {} :edits {}})]
     (ui.build-under description {:parent opts.parent :ids ids :routes routes})
-    (widgets.ensure-root (or opts.root-name :haupt) opts.root routes {:watch :menu-button})
+    (widgets.ensure-root (or opts.root-name :main) opts.root routes {:watch :menu-button})
     (let [area (or opts.area (let [(_ _ rw rh) (engine.element-rect opts.root)] [rw rh]))
           record {:kind :button :name name :root opts.root :routes routes
                   :box (. ids (.. prefix ".box")) :label (. ids (.. prefix ".label"))

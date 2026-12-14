@@ -130,8 +130,8 @@
         tree-y (+ y (metrics.get :padding) (field-height) (metrics.get :gap))
         tree-h (math.max 40 (- h (* 2 (metrics.get :padding)) (field-height) (metrics.get :gap) foot-height))
         record {:prefix prefix :callbacks nil :query "" :on-open opts.on-open
-                :on-filter opts.on-filter :open-name (.. prefix ".oeffnen")
-                :clear-name (.. prefix ".leeren")}]
+                :on-filter opts.on-filter :open-name (.. prefix ".open")
+                :clear-name (.. prefix ".clear")}]
     (ensure-watches opts.parent)
     (set record.root (ui.build-under [:free {:id (.. prefix ".root") :rect [x y w h]}]
                                       {:parent opts.parent :ids ids}))

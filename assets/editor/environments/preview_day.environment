@@ -1,0 +1,8 @@
+environment 1
+# Vorschau des Editors „Tag“: blauer Himmelsverlauf über erdbraunem Boden, warme Sonne als Schlüssellicht (Richtung
+# wie bei Studio aus editor_preview_stage.fnl), wenig warmes Umgebungslicht; die Unterseite bleibt dunkler. Abgestimmt
+# in Block 7a-2 (Gruppe editor_preview_light): 18-%-Grau Median 117, oben 1,28 × unten.
+sun direction=0.35,0.8,0.3 color=1.08,0.99,0.84
+ambient color=0.036,0.033,0.03
+sky zenith=0.15,0.27,0.54 horizon=0.48,0.51,0.57 ground=0.072,0.06,0.048
+exposure factor=1 compensation=0

@@ -254,7 +254,7 @@
         tree [:box {:id (.. prefix ".root") :rect [x y w h] :color [0 0 0 0]
                     :pointer {:hit true :drag true :capture true :wheel true}
                     :focusable true :takes-arrows true}
-              [:box {:id (.. prefix ".rahmen") :style :entry :rect [x y w h] :hidden true :pointer {:ignore true}}]
+              [:box {:id (.. prefix ".frame") :style :entry :rect [x y w h] :hidden true :pointer {:ignore true}}]
               [:box {:id (.. prefix ".koerper") :style (or opts.body-role :button)
                      :rect [(+ x 3) (+ y 3) body-size body-size]
                      :pointer {:hit true :drag true :capture true :wheel true}}]
@@ -263,9 +263,9 @@
         body (. ids (.. prefix ".koerper"))
         record (form.store-record :knob prefix
                                   {:root root :body body :arc (. ids (.. prefix ".bogen"))
-                                   :frame (. ids (.. prefix ".rahmen")) :focus root
+                                   :frame (. ids (.. prefix ".frame")) :focus root
                                    :elements {root true body true (. ids (.. prefix ".bogen")) true
-                                              (. ids (.. prefix ".rahmen")) true}
+                                              (. ids (.. prefix ".frame")) true}
                                    :pointers {root true body true}
                                    :pointer-base {root {:hit true :drag true :capture true :wheel true}
                                                   body {:hit true :drag true :capture true :wheel true}}})]

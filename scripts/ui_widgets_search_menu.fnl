@@ -131,7 +131,7 @@
                                    :size (sizes.get :font-body) :padding 0 :align-y :center :pointer {:ignore true}}]])
             (table.insert descriptions (panel.row-description prefix index item {:font font :size (sizes.get :font-body) :width 200
                                                                     :check (and options options.symbols true)}))))
-      ;; Nr. 66, :scrollbar: unsichtbare Fläche des Zeilenfensters als Ziel der Bildlaufleiste (rechts daneben).
+      ;; :scrollbar: unsichtbare Fläche des Zeilenfensters als Ziel der Bildlaufleiste (rechts daneben).
       (when (and options options.scrollbar)
         (table.insert descriptions [:box {:id (panel.id prefix :list) :color [0 0 0 0] :rect [0 0 1 1]}]))
       ;; Leerzustand: Kein Treffer zeigt einen gedämpften Hinweis statt einer leeren Fläche (nur mit :empty-text).
@@ -387,7 +387,7 @@
         (when record.empty
           (engine.set-element-rect record.empty inner-x list-y inner-w (model.row-height)))
         (show-description record inner-x inner-w)
-        ;; Nr. 66: Mit Bildlaufleiste werden die Zeilen um ihre Spur schmaler; die Leiste steht rechts am Zeilenfenster.
+        ;; Mit Bildlaufleiste werden die Zeilen um ihre Spur schmaler; die Leiste steht rechts am Zeilenfenster.
         (when record.list
           (engine.set-element-rect record.list inner-x list-y (math.max 1 (- inner-w record.bar-width)) list-height)
           (rect-source.forget-element record.list))
@@ -542,7 +542,7 @@
 (fn close [record callbacks]
   (when (not record.closed)
     (set record.closed true)
-    ;; Nr. 66: Die Leiste sofort abmelden; sonst hielte eine wiedervergebene Kennung ihres Ziels sie am Leben.
+    ;; Die Leiste sofort abmelden; sonst hielte eine wiedervergebene Kennung ihres Ziels sie am Leben.
     (when record.bar
       (scrollbar.detach record.bar)
       (set record.bar nil))
@@ -656,7 +656,7 @@
   Zeilen, wie neben dem Anker bis zum Rand passen (statt :max-rows), :scrollbar true zeigt rechts eine Bildlaufleiste
   (Ziehen, Klick in die Bahn)."
   (let [opts (or options {})
-        prefix (.. "suche-" (tostring (next-counter)))
+        prefix (.. "search-" (tostring (next-counter)))
         area (or opts.area [1280 720])
         font (or opts.font 0)
         items (model.normalize (or opts.items []))
@@ -693,7 +693,7 @@
         first (select-first record)]
     (tset (. (store) :entries) entry.root record)
     (engine.set-element-pointer entry.panel {:hit true :wheel true})
-    ;; Nr. 66: Bildlaufleiste am Zeilenfenster (nur mit :scrollbar; sichtbar, wenn mehr Zeilen da sind als passen).
+    ;; Bildlaufleiste am Zeilenfenster (nur mit :scrollbar; sichtbar, wenn mehr Zeilen da sind als passen).
     ;; Das Rad nimmt weiter handle-wheel, Ziehen am Griff und Klick in die Bahn setzen den Versatz der Zeilen.
     (when record.list
       (set record.bar-width (sizes.get :scrollbar-width))

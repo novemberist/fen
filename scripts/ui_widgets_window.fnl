@@ -6,7 +6,7 @@
 ;; Innenabstand und optionalem Titel.
 ;;
 ;;   (local window (require :ui_widgets_window))
-;;   (window.add-root :haupt root routes)             ; Wurzel mit :basic und :fenster
+;;   (window.add-root :main root routes)             ; Wurzel mit :basic und :window
 ;;   (local win (window.open {:area [1280 720] :rect [40 40 360 220] :title "Werkzeug"
 ;;                            :min-size [180 120] :on-close "geschlossen"}))
 ;;   (basic.button {:parent win.content :rect [60 100 140 36] :text "Sichern"})
@@ -55,8 +55,8 @@
 
 (fn add-root [name root routes]
   "Nimmt eine Wurzel mit dem Wächter der Grundelemente und der Fenster in die Wurzelliste auf."
-  (widgets.set-watch :fenster watch)
-  (widgets.add-root name root routes {:watches [:basic :fenster]}))
+  (widgets.set-watch :window watch)
+  (widgets.add-root name root routes {:watches [:basic :window]}))
 
 (fn store []
   "Zustand der Fenster und Dialoge in engine.state (F5)."
@@ -217,7 +217,7 @@
         ;; ohne Rand gilt die gemerkte Lage unverändert.
         w0 (math.max 40 (if margin (math.min (math.max 40 w0) (math.max 40 (- (. area 1) left right))) w0))
         h0 (math.max 40 (if margin (math.min (math.max 40 h0) (math.max 40 (- (. area 2) top bottom))) h0))
-        instance (widgets.build :window {:title (or opts.title "")} {:prefix (next-prefix :fenster)})
+        instance (widgets.build :window {:title (or opts.title "")} {:prefix (next-prefix :window)})
         root instance.root
         entry {:instance instance :root root :name instance.prefix :routes instance.routes
                :header (widgets.part instance :header) :title (widgets.part instance :title)
@@ -243,7 +243,7 @@
     (engine.set-element-hidden entry.close (not entry.closable))
     (engine.set-element-hidden entry.resize (not entry.resizable))
     (table.insert (. (store) :windows) entry)
-    (widgets.add-root entry.name root entry.routes {:watches [:basic :fenster]})
+    (widgets.add-root entry.name root entry.routes {:watches [:basic :window]})
     entry))
 
 (fn set-position [entry x y callbacks]
@@ -301,7 +301,7 @@
   (when entry.closed
     (set entry.closed false)
     (engine.set-element-hidden entry.root false)
-    (widgets.add-root entry.name entry.root entry.routes {:watches [:basic :fenster]}))
+    (widgets.add-root entry.name entry.root entry.routes {:watches [:basic :window]}))
   entry)
 
 (fn remove [entry]
@@ -735,13 +735,13 @@
                  [:box {:id (.. prefix ".header") :style :headerbar :pointer {:ignore true}}
                   [:text {:id (.. prefix ".title") :style :heading :pointer {:ignore true}}]]
                  ;; Der Körper sitzt in einem eigenen Rollbereich; die Leiste erscheint nur bei Überlauf.
-                 [:box {:id (.. prefix ".rollen") :color [0 0 0 0] :pointer {:hit true :wheel true}}
+                 [:box {:id (.. prefix ".scroll") :color [0 0 0 0] :pointer {:hit true :wheel true}}
                   [:free {:id (.. prefix ".body") :clip true}]]]]]
               {:ids ids})
         entry {:root root :name prefix :routes {:shortcuts {} :edits {}}
                :backdrop (. ids (.. prefix ".backdrop")) :panel (. ids (.. prefix ".panel"))
                :header (. ids (.. prefix ".header")) :title (. ids (.. prefix ".title"))
-               :viewport (. ids (.. prefix ".rollen"))
+               :viewport (. ids (.. prefix ".scroll"))
                :body (. ids (.. prefix ".body"))
                :area area :opened-area [(. area 1) (. area 2)] :used-area [(. area 1) (. area 2)]
                :follow-surface (let [(w h) (dialog-surface)] (and (= w (. area 1)) (= h (. area 2))))
@@ -783,7 +783,7 @@
     (dialog-position entry)
     (set entry.scroll (scrollbar.attach {:target entry.viewport :parent entry.panel}))
     (table.insert (. (store) :dialogs) entry)
-    (widgets.add-root entry.name entry.root entry.routes {:watches [:basic :fenster]})
+    (widgets.add-root entry.name entry.root entry.routes {:watches [:basic :window]})
     (let [primary (dialog-primary entry)]
       (when primary (engine.focus-element primary.box)))
     entry))
@@ -863,7 +863,7 @@
   innerhalb des Innenabstands, der Inhalt darunter."
   (let [opts (or options {})
         (x y w h) (table.unpack (or opts.rect [0 0 200 120]))
-        prefix (next-prefix :bereich)
+        prefix (next-prefix :area)
         root-id (.. prefix ".root")
         ids {}
         description [:box {:id root-id :rect [x y w h] :style (or opts.role :card)}]
@@ -887,7 +887,7 @@
     entry))
 
 ;; Nach F5 lädt das Skript neu, ohne init erneut zu rufen; der Wächter muss deshalb schon beim Laden stehen.
-(widgets.set-watch :fenster watch)
+(widgets.set-watch :window watch)
 
 {: add-root : add-handler : watch : store : next-prefix : role-of : rounded : inside? : clamp
  : header-height : title-button : set-title-symbol : title-button-rects : place-title-button : header-line-rect

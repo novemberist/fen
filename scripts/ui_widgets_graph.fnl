@@ -5,7 +5,7 @@
 ;; neuen Stand mit set-graph herein. Rückgängig liegt deshalb beim Aufrufer. Nur Lagen und Ansicht gehören der Fläche.
 ;;
 ;;   (local graph (require :ui_widgets_graph))
-;;   (graph.add-root :haupt root routes)
+;;   (graph.add-root :main root routes)
 ;;   (local g (graph.create {:parent root :rect [0 0 800 600] :graph daten :positions lagen
 ;;                           :can-connect "darf" :on-connect "verbunden" :on-disconnect "geloest"
 ;;                           :on-delete "geloescht" :on-move "versetzt" :on-select "gewaehlt"}))
@@ -28,7 +28,7 @@
 ;;                  Eingabe; :row: Zeile aus :rows des Knotens :row-node unter dem Druck, nur ab :detail-zoom; nicht zu
 ;;                  verwechseln mit :row von :on-context, dem Eingang der Wertzeile)
 ;;   :on-activate   {:kind :node :id :row} beim Doppelklick; {:kind :node :id :symbol true} beim Klick auf das Symbol im
-;;                  Titel (:title-symbol am Knoten, 8d-5a); {:kind :node :id :key true} bei Eingabe auf genau einem gewählten
+;;                  Titel (:title-symbol am Knoten); {:kind :node :id :key true} bei Eingabe auf genau einem gewählten
 ;;                  Knoten, nur mit der Option :activate-key
 ;;   :on-context    {:kind :node|:edge|:port|:canvas :id :edge :port :row :x :y :world-x :world-y} bei Rechtsklick;
 ;;                  :row ist der Eingang, dessen Wertzeile unter dem Zeiger liegt (Zurücksetzen je Feld)
@@ -842,7 +842,7 @@
         (and press.value-port (or (= press.value-port.value.kind :color) (= press.value-port.value.kind :word)))
         (call record :on-value-pick
               {:node press.node.id :port press.value-port.id :value press.value-port.value.value} record.callbacks-now)
-        ;; 8d-5a: Symbol im Titel (Knotengruppe öffnen) meldet :on-activate mit :symbol, wie der Doppelklick.
+        ;; Symbol im Titel (Knotengruppe öffnen) meldet :on-activate mit :symbol, wie der Doppelklick.
         (= press.kind :title-symbol)
         (call record :on-activate {:kind :node :id press.node.id :symbol true :x press.x :y press.y}
               record.callbacks-now)
@@ -989,7 +989,7 @@
             (wx wy) (world-of record mx my)]
         (call record :on-add {:x mx :y my :world-x wx :world-y wy} callbacks))
       (= key KEY-HOME) (fit record)
-      ;; 8d-5a (:activate-key): Eingabe auf genau einem gewählten Knoten meldet :on-activate wie der Doppelklick
+      ;; Mit :activate-key: Eingabe auf genau einem gewählten Knoten meldet :on-activate wie der Doppelklick
       ;; (Materialreiter: Knotengruppe öffnen). Ohne die Option geschieht nichts.
       (and record.activate-key (or (= key KEY-RETURN) (= key KEY-KP-ENTER)))
       (let [chosen (model.selected-nodes m)]

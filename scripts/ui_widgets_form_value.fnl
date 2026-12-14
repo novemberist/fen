@@ -141,8 +141,8 @@
         ids {}
         root-id (.. prefix ".root")
         grid-id (.. prefix ".raster")
-        point-id (.. prefix ".punkt")
-        frame-id (.. prefix ".rahmen")
+        point-id (.. prefix ".dot")
+        frame-id (.. prefix ".frame")
         tree [:box {:id root-id :rect [x y w h] :style :panel :pointer {:hit true}
                     :focusable true :takes-arrows true}
               [:box {:id grid-id :symbol "xy-grid" :symbol-size 128 :style :dim
@@ -323,12 +323,12 @@
   :parent :rect :points :mode (:line/:steps/:curves) :grid :on-change :enabled."
   (let [opts (or options {})
         (x y w h) (table.unpack (or opts.rect [0 0 320 180]))
-        prefix (form.next-prefix :kurve)
+        prefix (form.next-prefix :curve)
         ids {}
         root-id (.. prefix ".root")
         panel-id (.. prefix ".buehne")
-        canvas-id (.. prefix ".flaeche")
-        frame-id (.. prefix ".rahmen")
+        canvas-id (.. prefix ".surface")
+        frame-id (.. prefix ".frame")
         linear-id (.. prefix ".linear")
         exp-id (.. prefix ".exponent")
         sine-id (.. prefix ".sinus")
@@ -696,8 +696,8 @@
   (remove-pick record)
   (let [area (or record.area [1280 720])
         name (.. record.prefix ".pipette")
-        root-id (.. name ".wurzel")
-        field-id (.. name ".flaeche")
+        root-id (.. name ".root")
+        field-id (.. name ".surface")
         (root ids routes) (ui.build [:free {:id root-id :owner :window :layer 7
                                              :rect [0 0 (. area 1) (. area 2)]
                                              :units (engine.ui-units)}
@@ -854,7 +854,7 @@
         panel entry.panel
         body (metrics.get :font-body)
         x0 (+ px L.inset)
-        plane-id (.. prefix ".flaeche")
+        plane-id (.. prefix ".surface")
         hue-id (.. prefix ".farbton")
         alpha-id (.. prefix ".alphaleiste")
         ok-id (.. prefix ".ok")
@@ -863,7 +863,7 @@
         new-id (.. prefix ".nachher")
         swatches []
         rows []
-        tree [:free {:id (.. prefix ".inhalt") :rect [px py 1 1]}
+        tree [:free {:id (.. prefix ".content") :rect [px py 1 1]}
               [:drawing {:id plane-id :rect [x0 (+ py L.inset) L.plane-w L.plane-h] :pointer {:hit true}}]
               [:drawing {:id hue-id :rect [(+ x0 L.plane-w L.bar-gap) (+ py L.inset) L.bar-w L.plane-h]
                          :pointer {:hit true}}]
@@ -896,7 +896,7 @@
     (each [_ spec (ipairs ROWS)]
       (when (or popup.alpha (not= spec.id :a))
         (let [row {:id spec.id :label spec.label :mode spec.mode :slot spec.slot :max spec.max
-                   :label-id (.. prefix ".zeile-" (tostring spec.id))
+                   :label-id (.. prefix ".row-" (tostring spec.id))
                    :gradient-id (and record.track-gradients (not= spec.id :a)
                                      (.. prefix ".gradient-" (tostring spec.id)))}]
           (table.insert rows row)
@@ -1216,26 +1216,26 @@
         tree [:free {:id root-id :rect [x y w h] :layout :stack}
               [:box {:id swatch-id :style :card :width h :height h :align-x :start :align-y :center
                      :pointer {:hit true}}]
-              [:box {:id (.. prefix ".hintergrund") :style :entry :margin [(+ h 6) 0 0 0]
+              [:box {:id (.. prefix ".background") :style :entry :margin [(+ h 6) 0 0 0]
                      :pointer {:hit true}}]
               [:text {:id field-id :style :body :focusable true :takes-arrows true
                       :margin [(+ h 14) 0 0 0] :size (metrics.get :font-body) :align-y :center
                       :pointer {:hit true}
                       :text-edit {:max-length 9 :drag-select true
                                   :on-submit (.. prefix ".submit")}}]
-              [:box {:id (.. prefix ".rahmen") :style :entry :margin [(+ h 6) 0 0 0] :hidden true
+              [:box {:id (.. prefix ".frame") :style :entry :margin [(+ h 6) 0 0 0] :hidden true
                      :pointer {:ignore true}}]]
         root (ui.build-under tree {:parent opts.parent :ids ids :routes (form.routes-under opts.parent)})
         value (copy-color (or opts.value [1 0 0 1]))
         record (form.store-record :color prefix {:root root :swatch (. ids swatch-id) :field (. ids field-id)
-                                                  :background (. ids (.. prefix ".hintergrund"))
-                                                  :frame (. ids (.. prefix ".rahmen"))
+                                                  :background (. ids (.. prefix ".background"))
+                                                  :frame (. ids (.. prefix ".frame"))
                                                   :elements {(. ids root-id) true (. ids swatch-id) true
                                                              (. ids field-id) true
-                                                             (. ids (.. prefix ".hintergrund")) true
-                                                             (. ids (.. prefix ".rahmen")) true}
+                                                             (. ids (.. prefix ".background")) true
+                                                             (. ids (.. prefix ".frame")) true}
                                                   :pointers {(. ids swatch-id) true (. ids field-id) true
-                                                             (. ids (.. prefix ".hintergrund")) true}
+                                                             (. ids (.. prefix ".background")) true}
                                                   :focus (. ids field-id)
                                                   :state {:value value} :saved (copy-color value)
                                                   :on-change opts.on-change

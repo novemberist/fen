@@ -181,7 +181,7 @@
   :item. Liefert :root, :items, :buttons, :overflow."
   (let [opts (or options {})
         (x y w h) (table.unpack (or opts.rect [0 0 400 44]))
-        prefix (next-prefix :leiste)
+        prefix (next-prefix :bar)
         ids {}
         root (ui.build-under [:box {:id (.. prefix ".root") :rect [x y w h] :style :toolbar}]
                               {:parent opts.parent :ids ids})
@@ -241,7 +241,7 @@
                      (length hidden))
             height (+ (* 2 (metrics.get :padding)) (* rows entry.button-height))
             popup (popups.open {:anchor entry.overflow.root :area entry.area :size [width height]
-                                :place {:align :right} :watches [:basic :fenster] :panel-layout :free})]
+                                :place {:align :right} :watches [:basic :window] :panel-layout :free})]
         (set entry.overflow-popup popup)
         (set entry.overflow-buttons [])
         (let [(px py _ _) (rect-of popup.panel)]

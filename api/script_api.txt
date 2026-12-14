@@ -1240,6 +1240,8 @@ bool window_maximize()  ## Maximiert das Fenster (der Fenstermanager vollzieht e
 bool window_restore()  ## Holt das Fenster aus dem maximierten Zustand in seine vorige Größe.
 bool window_maximized()  ## Ob das Fenster gerade maximiert ist (so, wie das System es zuletzt gemeldet hat).
 bool window_minimized()  ## Ob das Fenster gerade minimiert ist (unter Wayland nur, was die Engine selbst verlangt hat).
+void set_window_close_asks(bool on)  ## Mit on beendet der Schließknopf des Fensters das Programm nicht selbst, sondern meldet sich bei window_close_requested; das Skript fragt dann nach und ruft quit. Ein Signal (SIGTERM) beendet weiter. Vorgabe aus.
+bool window_close_requested()  ## Ob seit der letzten Abfrage das Schließen des Fensters verlangt wurde (nur mit set_window_close_asks).
 
 
 void set_dynamic_light_lamps(bool on, int limit)  ## Lampen im indirekten Laufzeitlicht; Vorgabe aus, höchstens 64 Lampen, die mit dem kleinsten wirksamen Abstand zur Gittermitte (Abstand minus Reichweite).

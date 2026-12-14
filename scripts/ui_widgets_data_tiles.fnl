@@ -4,7 +4,7 @@
 ;; etwa der Projektbrowser des Editors (editor_project_ui).
 ;;
 ;;   (local tiles (require :ui_widgets_data_tiles))
-;;   (tiles.add-root :haupt root routes)              ; Wächter :basic und :scrollbar
+;;   (tiles.add-root :main root routes)              ; Wächter :basic und :scrollbar
 ;;   (local raster (tiles.create {:parent root :rect [20 20 600 400] :kind art
 ;;                                :on-select "gewaehlt" :on-open "geoeffnet"}))
 ;;   (tiles.refresh raster)                            ; Inhalt neu lesen (nur bei Änderung, nicht je Schritt)
@@ -97,7 +97,7 @@
 (fn next-prefix []
   (let [state (store)]
     (set state.counter (+ state.counter 1))
-    (.. "kacheln-" state.counter)))
+    (.. "tiles-" state.counter)))
 
 (fn inside? [element root]
   (var current element)
@@ -199,9 +199,9 @@
     (ui.build-under [:free {:id (.. prefix ".platz") :hidden true}]
                      {:parent view.content :ids ids})
     (set slot.root (. ids (.. prefix ".platz")))
-    (ui.build-under [:box {:id (.. prefix ".kopf") :style :table-header :hidden true :pointer {:ignore true}}]
+    (ui.build-under [:box {:id (.. prefix ".header") :style :table-header :hidden true :pointer {:ignore true}}]
                      {:parent slot.root :ids ids})
-    (set slot.header (. ids (.. prefix ".kopf")))
+    (set slot.header (. ids (.. prefix ".header")))
     ;; Der Gruppenkopf (Ordner der Suchtreffer) steht in der Textschrift der
     ;; Kacheln und gedämpft (Rolle :dim), nicht in der eingebauten Pixelschrift der Rolle :table-header.
     (ui.build-under [:text {:id (.. prefix ".kopftitel") :text "" :style :dim :hidden true
@@ -229,10 +229,10 @@
                                   :pointer {:hit true :drag true :cursor :pointer}}]
                            {:parent slot.root :ids ids})
           (set tile.root (. ids (.. tile-prefix ".kachel")))
-          (ui.build-under [:box {:id (.. tile-prefix ".bild") :style :symbol-on-fill
+          (ui.build-under [:box {:id (.. tile-prefix ".image") :style :symbol-on-fill
                                   :pointer {:ignore true}}]
                            {:parent tile.root :ids ids})
-          (set tile.image (. ids (.. tile-prefix ".bild")))
+          (set tile.image (. ids (.. tile-prefix ".image")))
           ;; Wie in den Listenzeilen: der Kasten trägt kein eigenes Feld, nur das Symbol (das Tönen der Auswahl
           ;; hängt an der Reihenfolge der Zeichnung).
           (engine.set-element-style-property tile.image 0 0 0 0 0)
@@ -244,11 +244,11 @@
           ;; Spalten der Liste: je Spalte ein Text in derselben Rolle wie der Name (Auswahl färbt mit).
           (set tile.details [])
           (each [index _ (ipairs (or view.details []))]
-            (ui.build-under [:text {:id (.. tile-prefix ".spalte" index) :text "" :style :grid-cell :wrap false
+            (ui.build-under [:text {:id (.. tile-prefix ".column" index) :text "" :style :grid-cell :wrap false
                                      :font view.font :size view.size :hidden true
                                      :align-x :start :align-y :center :padding 0 :pointer {:ignore true}}]
                              {:parent tile.root :ids ids})
-            (table.insert tile.details (. ids (.. tile-prefix ".spalte" index)))))
+            (table.insert tile.details (. ids (.. tile-prefix ".column" index)))))
         (do
           ;; Die Kachel trägt die eigene Rolle `:tile`: normal wie `:panel`, überfahren,
           ;; gedrückt und gewählt aus dem Thema. Gewählt setzt sie `set-selected` (Zustand SELECTED); das Überfahren
@@ -259,10 +259,10 @@
                                   :hidden true :padding 0 :pointer {:hit true :drag true :cursor :pointer}}]
                            {:parent slot.root :ids ids})
           (set tile.root (. ids (.. tile-prefix ".kachel")))
-          (ui.build-under [:box {:id (.. tile-prefix ".bild") :height THUMB-H :style :tile
+          (ui.build-under [:box {:id (.. tile-prefix ".image") :height THUMB-H :style :tile
                                   :pointer {:ignore true}}]
                            {:parent tile.root :ids ids})
-          (set tile.image (. ids (.. tile-prefix ".bild")))
+          (set tile.image (. ids (.. tile-prefix ".image")))
           ;; Ein Kasten ohne Farbe ist durchsichtig; das Bild braucht Weiß als Tönung.
           (engine.set-element-style-property tile.image 0 1 1 1 1)
           ;; Die Beschriftung trägt dieselbe Rolle wie die Kachel (Schrift des Themas, Textfarbe der Auswahl).
@@ -972,7 +972,7 @@
                   (abort view))
                 (do
                   (set view.callbacks callbacks)
-                  (when callbacks (tset callbacks (.. view.prefix ".suche") view.search-callback))
+                  (when callbacks (tset callbacks (.. view.prefix ".search") view.search-callback))
                   (step-view view escape)))))
         (when state.drag (place-drag-image state.drag))))))
 
@@ -1036,15 +1036,15 @@
       (set view.search (form.text-field {:parent view.root :rect [x y w (metrics.get :field-height)]
                                          :text "" :placeholder (or opts.placeholder "")
                                          :font opts.font :size view.size
-                                         :on-change (.. prefix ".suche")})))
+                                         :on-change (.. prefix ".search")})))
     ;; Fokussierbar wie der Rollbereich der Datenansichten, sonst bliebe der Fokus nach einem Klick auf eine Kachel,
     ;; wo er war (im Projektbrowser: im Ordnerbaum), und F2 träfe die falsche Seite.
-    (ui.build-under [:box {:id (.. prefix ".rollen") :layout :scroll :style :panel :pointer {:hit true :wheel true}
+    (ui.build-under [:box {:id (.. prefix ".scroll") :layout :scroll :style :panel :pointer {:hit true :wheel true}
                            :focusable true}]
                      {:parent view.root :ids ids})
-    (set view.viewport (. ids (.. prefix ".rollen")))
-    (ui.build-under [:free {:id (.. prefix ".inhalt")}] {:parent view.viewport :ids ids})
-    (set view.content (. ids (.. prefix ".inhalt")))
+    (set view.viewport (. ids (.. prefix ".scroll")))
+    (ui.build-under [:free {:id (.. prefix ".content")}] {:parent view.viewport :ids ids})
+    (set view.content (. ids (.. prefix ".content")))
     (ui.build-under [:text {:id (.. prefix ".leer") :text (or opts.empty-label "") :style :dim :hidden true
                              :wrap true :pointer {:ignore true}}]
                      {:parent view.root :ids ids})
@@ -1140,7 +1140,7 @@
 (fn add-root [name root routes]
   "Nimmt eine Wurzel mit den Wächtern der Grundelemente und der Bildlaufleiste auf; die Leisten bringen ihren
   eigenen Wächter mit."
-  (widgets.ensure-root name root routes {:watches [:basic :scrollbar :kacheln]}))
+  (widgets.ensure-root name root routes {:watches [:basic :scrollbar :tiles]}))
 
 (fn set-cell-width [view width]
   "Spaltenbreite zur Laufzeit: :auto (aus dem längsten Namen, Spalten) oder :fill (eine Spalte, Liste) oder eine Zahl;
@@ -1171,7 +1171,7 @@
       (place view)))
   view)
 
-(widgets.set-watch :kacheln step)
+(widgets.set-watch :tiles step)
 
 {: store : add-root : create : remove : refresh : set-rect : place : step : set-query : set-selected : scroll-to : set-empty
  : set-cell-width : set-sort : set-tile-mode : visible-keys : set-thumbnail : update-key

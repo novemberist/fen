@@ -1325,17 +1325,13 @@
         rotation (or options.rotation [0 0 0])
         scale (if (= (type options.scale) :number) [options.scale options.scale options.scale]
                   (or options.scale [1 1 1]))
-        (nodes document templates) (if options.preview-document
-                             (let [data options.preview-document.data
-                                   (built dependencies) (sources.nodes-of-document {: path : options} data)]
-                               (values built data dependencies))
-                             (sources.text-scene? path)
-                             (sources.text-nodes path position rotation scale)
-                             (engine.scene-nodes path (. position 1) (. position 2) (. position 3)
-                                                 (. rotation 1) (. rotation 2) (. rotation 3)
-                                                 (. scale 1) (. scale 2) (. scale 3)))]
+        (nodes document templates) (if (sources.text-scene? path)
+                                       (sources.text-nodes path position rotation scale)
+                                       (engine.scene-nodes path (. position 1) (. position 2) (. position 3)
+                                                           (. rotation 1) (. rotation 2) (. rotation 3)
+                                                           (. scale 1) (. scale 2) (. scale 3)))]
     (when nodes
-      (when (not (or options.preview-document (sources.text-scene? path))) (sources.check-properties path nodes))
+      (when (not (sources.text-scene? path)) (sources.check-properties path nodes))
       ;; Erst das Gitter der Messpunkte, dann die Objekte: Feste Geometrie trägt sich beim Aufstellen dort ein.
       ;; Reflexionsproben (Komponente reflection-probe) über alle Knoten der Datei; geschachtelte Szenen nennen sie nur.
       (if options.nested
@@ -1350,7 +1346,7 @@
       (set instance.options options)
       ;; Welche Dateien in diesem Exemplar stecken und in welcher Fassung, samt der geschachtelten und, bei einer
       ;; Szenendatei, der eingebundenen glb.
-      (set instance.sources (if options.preview-document {} {path (sources.source-version path)}))
+      (set instance.sources {path (sources.source-version path)})
       (when document
         (each [_ entry (ipairs document.imports)]
           (tset instance.sources entry.path (engine.scene-version entry.path))))

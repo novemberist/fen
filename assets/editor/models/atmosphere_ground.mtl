@@ -1,0 +1,4 @@
+# Gleichmäßige Grundfarbe statt minifiziertem farbigem UV-Raster.
+newmtl Neutral
+Kd 0.18 0.18 0.18
+Ns 1

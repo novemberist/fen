@@ -54,7 +54,7 @@
         entry (and top (widgets.entry-of-root top))]
     (when entry
       (widgets.ensure-root entry.name top entry.routes
-                           {:watches [:basic :form :data :data-browser :fenster]}))
+                           {:watches [:basic :form :data :data-browser :window]}))
     entry))
 
 (fn user-call [record name entry]

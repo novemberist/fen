@@ -1,0 +1,4 @@
+# Material des Gitters der Modellansicht (tools/make_preview_grid.py)
+newmtl grid
+Kd 1 1 1
+map_Kd preview_grid_fade.png

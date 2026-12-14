@@ -60,6 +60,11 @@ module api_input
     logical :: control_keys(0:KEY_COUNT - 1) = .false.
     ! Vom Kanal vorgetäuschte Wiederholungen (SDL `repeat`) für den nächsten Schritt.
     logical :: control_repeats(0:KEY_COUNT - 1) = .false.
+    ! Steuerzeichen der vom Kanal gedrückten Tasten (Eingabe, Rücktaste …): Sie kommen im selben Schritt an wie die
+    ! Taste selbst, wie bei einem Fenster. Sonst schlösse Eingabe einen Dialog einen Schritt vor dem Tastenereignis,
+    ! und dieses träfe das Element, das danach den Fokus hat.
+    character(len=64) :: control_text = ""
+    integer :: control_text_count = 0
     real(c_float) :: control_wheel_pending = 0.0_c_float, control_wheel_x = 0.0_c_float
     ! Bewegung ohne Ortswechsel (gefangene Maus, control_motion) für den nächsten Schritt, und Drücke von
     ! Entwicklertasten (control_dev_key), die das Hauptprogramm im nächsten Bild abholt (höchstens 16).
@@ -126,6 +131,10 @@ contains
             keys_repeat = keys_repeat .or. control_repeats
         end if
         control_repeats = .false.
+        if (control_text_count > 0) then
+            call engine_take_text(control_text(:control_text_count))
+            control_text_count = 0
+        end if
         if (control_wheel_pending /= 0.0_c_float) then
             if (.not. free_camera_on) mouse_values(5) = mouse_values(5) + control_wheel_pending
             control_wheel_pending = 0.0_c_float
@@ -179,6 +188,7 @@ contains
         control_buttons = .false.
         control_keys = .false.
         control_repeats = .false.
+        control_text_count = 0
         control_wheel_pending = 0.0_c_float
         control_wheel_x = 0.0_c_float
         control_motion_pending = 0.0_c_float
@@ -251,7 +261,7 @@ contains
         control_keys(code) = logical(down)
         if (.not. fresh .or. .not. text_input_wanted) return
         control = text_control(int(code))
-        if (control /= achar(0)) call engine_take_text(control)
+        if (control /= achar(0)) call control_text_add(control)
     end subroutine api_control_key
 
     ! Befehlskanal: täuscht im nächsten Schritt eine Wiederholung der gehaltenen Taste vor, wie SDL sie nach der
@@ -267,8 +277,17 @@ contains
         control_repeats(code) = .true.
         if (.not. text_input_wanted) return
         control = text_control(int(code))
-        if (control /= achar(0)) call engine_take_text(control)
+        if (control /= achar(0)) call control_text_add(control)
     end subroutine api_control_repeat
+
+    ! Merkt ein Steuerzeichen des Kanals für den nächsten Schritt (input_step_begin); ein voller Puffer verwirft.
+    subroutine control_text_add(control)
+        character, intent(in) :: control
+
+        if (control_text_count >= len(control_text)) return
+        control_text_count = control_text_count + 1
+        control_text(control_text_count:control_text_count) = control
+    end subroutine control_text_add
 
     ! Das Steuerzeichen des Textbetriebs zu einer Taste und den gehaltenen Umschaltern, sonst achar(0).
     function text_control(code) result(control)

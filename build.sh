@@ -254,6 +254,12 @@ newer_than() {
     [ ! -e "$stamp" ] || [ -n "$(find "$@" -type f -newer "$stamp" -print -quit 2> /dev/null)" ]
 }
 
+# Datentabelle der Skript-Funktionen für den Editor (Hilfe → Skript-Funktionen, Hinweis und Vervollständigung im
+# Skripteditor): aus den Docstrings unter scripts/ und api/script_api.txt, nicht eingecheckt.
+if newer_than build/editor/script_function_table.lua scripts api/script_api.txt tools/list_script_functions.py \
+        tools/fennel_forms.py; then
+    python3 tools/list_script_functions.py --table build/editor/script_function_table.lua || exit 1
+fi
 
 mkdir -p build/shaders
 # Die Kachelseite des Tiefenfelds steht als eine Konstante in Fortran (src/scene/probe_depth.f90, DEPTH_SIDE), die

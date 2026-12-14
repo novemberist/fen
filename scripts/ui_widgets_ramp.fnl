@@ -174,7 +174,7 @@
         prefix (form.next-prefix :rampe)
         ids {}
         root-id (.. prefix ".root")
-        bar-id (.. prefix ".leiste")
+        bar-id (.. prefix ".bar")
         drawing-id (.. prefix ".striche")
         strip (+ BAR-HEIGHT HANDLE-HEIGHT 2)
         ;; Die Farbeingabe hängt als Kind unter der Wurzel: Wer die Rampe entfernt oder ausblendet, räumt sie mit ab.

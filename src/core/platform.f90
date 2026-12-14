@@ -24,7 +24,7 @@ module platform
     use :: window_frame, only: frame_hit_test, frame_request, frame_requested, frame_set_window, frame_note_pointer, &
         frame_pointer_left, frame_pointer_entered, frame_button_down, frame_button_up, frame_tick, &
         frame_trace, frame_trace_callback, frame_trace_flush, frame_leave_second, frame_bind, frame_unbind, &
-        frame_check_note, ENTER_PLAIN, ENTER_CLICK, CHECK_NONE, CHECK_DRAG, CHECK_CLICK
+        frame_check_note, frame_close_asks, frame_note_close, ENTER_PLAIN, ENTER_CLICK, CHECK_NONE, CHECK_DRAG, CHECK_CLICK
     use :: sdl3_timer, only: sdl_get_ticks
     use :: process_control, only: process_file_size_limited
     use :: gamepad_rumble, only: rumble_set_pad, rumble_stop, virtual_pad_attached, virtual_pad_id
@@ -969,7 +969,7 @@ contains
         real(c_float) :: density, scale
         integer(sdl_window_flags) :: flags
         integer(c_int64_t) :: now
-        logical :: own_frame, counted, window_known
+        logical :: own_frame, counted, window_known, close_taken
         integer(c_int) :: window_x, window_y
         integer :: entered, checked
         character(len=64) :: place, note
@@ -1005,6 +1005,7 @@ contains
         call validation_poll()
         ! Eigene Fensterleiste: Uhr für die Pause der Ziehflächen nach einem ersten Druck (window_frame.f90).
         own_frame = frame_requested() .and. .not. self%headless
+        close_taken = .false.
         now = 0_c_int64_t
         if (own_frame) then
             now = int(sdl_get_ticks(), c_int64_t)
@@ -1017,7 +1018,16 @@ contains
             select case (event%type)
             case (SDL_EVENT_QUIT)
                 ! Schließen des Fensters oder ein Signal (SIGTERM): SDL schickt beim letzten Fenster SDL_EVENT_QUIT.
-                events%quit = .true.
+                ! Wartet der Schließwunsch des Fensters auf das Skript, gehört das SDL_EVENT_QUIT, das SDL ihm im
+                ! selben Durchlauf nachschickt, zu ihm; ein Signal (SIGTERM) beendet weiter.
+                if (.not. close_taken) events%quit = .true.
+            case (SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+                ! Mit set-window-close-asks wartet der Wunsch auf das Skript (Rückfrage bei ungespeicherten
+                ! Dokumenten), das dann quit ruft; sonst folgt ihm SDL_EVENT_QUIT im selben Durchlauf.
+                if (frame_close_asks()) then
+                    call frame_note_close()
+                    close_taken = .true.
+                end if
             case (SDL_EVENT_KEY_DOWN)
                 if (self%unattended) cycle
                 if (event%key%key == SDLK_F1 .and. self%console_allowed .and. &

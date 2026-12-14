@@ -114,19 +114,19 @@
                    [rw rh]))]
     (when lines?
       (each [row-index row (ipairs opts.headers)]
-        (let [description [:free {:id (.. instance.prefix ".zeile" row-index) :layout :line :dir :row
+        (let [description [:free {:id (.. instance.prefix ".row" row-index) :layout :line :dir :row
                                   :align-x :start :align-y :start :gap 0}]]
           (each [span-index span (ipairs row)]
-            (table.insert description [:text {:id (.. instance.prefix ".zeile" row-index ".teil" span-index)
+            (table.insert description [:text {:id (.. instance.prefix ".row" row-index ".part" span-index)
                                               :style :tooltip :text (or span.text "") :padding 0}]))
           (let [ids {}]
             (ui.build-under description {:parent header :ids ids})
             (each [span-index span (ipairs row)]
-              (let [span-id (. ids (.. instance.prefix ".zeile" row-index ".teil" span-index))]
+              (let [span-id (. ids (.. instance.prefix ".row" row-index ".part" span-index))]
                 (when span.role (engine.set-element-style span-id (or (engine.style-role (tostring span.role)) 0)))
                 (when span.font (engine.set-element-font span-id span.font (or span.size 13))))
               (when span.color
-                (engine.set-element-style-property (. ids (.. instance.prefix ".zeile" row-index ".teil" span-index))
+                (engine.set-element-style-property (. ids (.. instance.prefix ".row" row-index ".part" span-index))
                                                    4 (. span.color 1) (. span.color 2) (. span.color 3)
                                                    (or (. span.color 4) 1))))))))
     (engine.set-element-hidden header (not has-header))

@@ -1,0 +1,15 @@
+# Rahmen des Editors: feste Aufteilung als Text. Die vier Teiler tragen je zwei Flächen und einen Griff;
+# ihre Lagen stehen in editor.settings im Speicherverzeichnis (engine.save-directory) und werden beim Start hier eingesetzt.
+# Die Wurzel ist eine Spalte aus Kopfleiste (26: Menüs links, Spielgruppe mittig, Fensterknöpfe rechts in einer Zeile),
+# Inhalt (wächst) und Statuszeile (21); die vier Teiler sind Zeilen-/Spaltenanordnungen des nativen
+# Layouts mit festen Mindestmaßen. Das Skript setzt sie beim Start ineinander (Haupt → rechts → unten in der Mitte,
+# Seite in der Seitenleiste) und vergibt die festen Maße aus den Einstellungen; Kopf- und Statusleiste baut es aus
+# dem Befehlsregister in die freien Anker; den Inhalt der Bereiche bauen die Module der Reiter.
+ui 1
+column #frame owner=window units=dp layer=4 rect=0,0,1280,720
+  free #menu-bar height=26
+  splitter #splitter-main grow=1 min-height=300 axis=x
+  free #status-bar height=21
+  splitter #splitter-bottom rect=0,0,280,639 axis=y
+  splitter #splitter-right rect=0,0,993,400 axis=x
+  splitter #splitter-side rect=0,0,320,400 axis=y

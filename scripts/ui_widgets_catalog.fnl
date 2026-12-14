@@ -727,6 +727,52 @@
      {:parts [[:root {:element :box :role :popup :props {:layout :free}}]]
       :ui {:children :root}})
 
+;;; Werkzeuge des Editors
+
+(add :inspector
+     {:parts [[:root {:element :box :role :panel :props-ui {:layout :stack}}]
+              [:content {:element :free :parent :root}]]
+      :props {:on-change {:type :string}}
+      :ui {:children :content}})
+
+(add :scene-tree
+     {:parts [[:root {:element :box :role :panel :props-ui {:layout :stack}}]
+              [:content {:element :free :parent :root}]]
+      :props {:on-select {:type :string} :on-expand {:type :string}}
+      :ui {:children :content}})
+
+(add :console
+     {:parts [[:root {:element :free :props {} :props-ui {:layout :stack}}]
+              [:cells {:element :cells :parent :root
+                       :props {:cell-columns 64 :cell-rows 512 :column-chars 3 :column-gap 0 :size [:metric :font-mono]
+                               :pointer {:hit true :wheel true}}
+                       :props-from [["cell-columns" "columns"] ["cell-rows" "rows"]]}]]
+      :props {:columns {:type :number} :rows {:type :number} :on-hit {:type :string}}})
+
+(add :parameter
+     {:parts [[:root {:element :free :props {} :props-ui {:layout :stack}}]
+              [:label {:element :text :parent :root :role :body
+                       :props {:align-y :center} :props-ui {:width 100 :align-x :start} :bind :label}]
+              [:track {:element :box :parent :root :role :slider-track
+                       :props {:pointer {:hit true :capture true}}
+                       :props-ui {:margin [110 0 190 0]}}]
+              [:fill {:element :box :parent :root :role :slider-fill
+                      :props {:pointer {:ignore true}} :props-ui {:margin [110 0 190 0]}}]
+              [:thumb {:element :box :parent :root :role :slider-thumb
+                       :props {:pointer {:hit true :capture true} :focusable true :takes-arrows true}
+                       :props-ui {:width [:metric :slider-thumb] :height [:metric :slider-thumb] :align-x :start :align-y :center :margin [110 0 0 0]}}]
+              [:value {:element :text :parent :root :role :body
+                       :props {:align-y :center :pointer {:ignore true}}
+                       :props-ui {:align-x :end :align-y :center :margin [0 0 30 0]} :bind :text}]
+              [:reset {:element :box :parent :root :role :button-flat
+                       :props {:pointer {:hit true} :focusable true :symbol "undo" :symbol-size [:metric :icon-size-small]}
+                       :props-ui {:width [:metric :icon-size] :height [:metric :icon-size] :align-x :end :align-y :center}}]]
+      :props {:label {:type :string :default ""}
+              :text {:type :string :default ""}
+              :on-change {:type :string}
+              :on-map {:type :string}
+              :min {:type :number} :max {:type :number} :step {:type :number}}})
+
 ;; Aussehensangaben einer .ui-Zeile (style, color, radius, font, size, symbol) gehen an diesen Teil, wenn die Wurzel
 ;; selbst keine Fläche und keinen Text trägt (etwa das `free` eines Etiketts); Layoutangaben bleiben an der Wurzel.
 (local style-parts
@@ -753,7 +799,9 @@
    :search-tree :text
    :browser :query-text
    :tree-popup :text
-   :search-menu :text})
+   :search-menu :text
+   :console :cells
+   :parameter :label})
 
 (each [name part (pairs style-parts)]
   (let [spec (. types name)]

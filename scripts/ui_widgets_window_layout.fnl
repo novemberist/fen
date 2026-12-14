@@ -306,7 +306,7 @@
         native (= opts.native true)
         thickness (or opts.thickness (or (metrics.get :splitter-width) 1))
         hit (or opts.hit (or (metrics.get :splitter-hit) 7))
-        prefix (next-prefix :teiler)
+        prefix (next-prefix :splitter)
         ids {}
         tree [:free {:id (.. prefix ".root") :rect [x y w h]}
               [:free {:id (.. prefix ".body") :rect [x y w h]
@@ -645,7 +645,7 @@
   (let [opts (or options {})
         (x y w h) (table.unpack (or opts.rect [0 0 280 120]))
         header-height (or opts.header-height (metrics.get :disclosure-height))
-        prefix (next-prefix :abschnitt)
+        prefix (next-prefix :section)
         ids {}
         expanded (= opts.expanded true)
         tree [:free {:id (.. prefix ".root") :rect [x y w h]}

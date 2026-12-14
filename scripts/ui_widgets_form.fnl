@@ -2,7 +2,7 @@
 ;; den Regler und das Suchfeld und führt den gemeinsamen Wächter; ui_widgets_form_value.fnl baut Farbeingabe, XY-Fläche
 ;; und Kurveneditor und meldet seine Händler hier an.
 ;;
-;;   (form.add-root :haupt root routes)                  ; Wächter :form (und :basic für Popup-Knöpfe)
+;;   (form.add-root :main root routes)                  ; Wächter :form (und :basic für Popup-Knöpfe)
 ;;   (local feld (form.text-field {:parent root :rect [20 20 240 32] :text "" :placeholder "Name"
 ;;                                 :on-change "feld-geaendert" :on-submit "fertig"}))
 ;;   (local zahl (form.number {:parent root :rect [20 60 160 32] :value 1 :min 0 :max 10 :step 0.5}))
@@ -179,7 +179,7 @@
   der Knotenfläche); fremde Einträge bleiben stehen."
   (let [callbacks record.callbacks]
     (when callbacks
-      (each [_ suffix (ipairs [".change" ".submit" ".waehlen"])]
+      (each [_ suffix (ipairs [".change" ".submit" ".pick"])]
         (tset callbacks (.. record.prefix suffix) nil))
       (each [_ name (ipairs (or record.bridges []))]
         (tset callbacks name nil)))))
@@ -584,8 +584,8 @@
         ids {}
         field-id (.. prefix ".text")
         placeholder-id (.. prefix ".platzhalter")
-        background-id (.. prefix ".hintergrund")
-        frame-id (.. prefix ".rahmen")
+        background-id (.. prefix ".background")
+        frame-id (.. prefix ".frame")
         props {:id field-id :text (or opts.text "") :style :body :focusable true :takes-arrows true
                :margin [(metrics.get :field-inset) 0 (metrics.get :field-inset) 0] :size (or opts.size (metrics.get :font-body)) :font opts.font
                :align-y :center :pointer {:hit true}
@@ -682,13 +682,13 @@
         inset (or opts.inset [(metrics.get :field-inset) (metrics.get :field-inset) (metrics.get :field-inset)
                               (metrics.get :field-inset)])
         text-margin (if opts.inset (+ (. inset 1) (. inset 3)) 16)
-        prefix (.. "bereich-" (tostring (next-counter)))
+        prefix (.. "area-" (tostring (next-counter)))
         ids {}
         root-id (.. prefix ".root")
         view-id (.. prefix ".sicht")
         text-id (.. prefix ".text")
-        frame-id (.. prefix ".rahmen")
-        track-id (.. prefix ".leiste")
+        frame-id (.. prefix ".frame")
+        track-id (.. prefix ".bar")
         thumb-id (.. prefix ".griff")
         read-only (= opts.read-only true)
         text-props {:id text-id :text (or opts.text "") :style :body :wrap true :focusable (not read-only)
@@ -883,8 +883,8 @@
                      :pointer {:hit true :drag true :capture true}
                      :text-edit {:max-length 64 :drag-select false
                                  :on-submit (.. prefix ".submit")}}]
-        frame [:box {:id (.. prefix ".rahmen") :style :entry :hidden true :pointer {:ignore true}}]
-        background [:box {:id (.. prefix ".hintergrund") :style :entry :pointer {:hit true}}]
+        frame [:box {:id (.. prefix ".frame") :style :entry :hidden true :pointer {:ignore true}}]
+        background [:box {:id (.. prefix ".background") :style :entry :pointer {:hit true}}]
         ;; Ein leeres Feld zeigt die wirksame Vorgabe gedämpft (wie Textfeld und Auswahlfeld), etwa „Vorgabe 1280“.
         placeholder (when opts.placeholder
                       [:text {:id (.. prefix ".platzhalter") :text opts.placeholder :style :dim
@@ -1007,17 +1007,17 @@
                   (let [id (found name)] (when id (tset out id {:hit false}))))
                 out)
         record (remember :number prefix {:root root :field (. ids field-id)
-                                         :background (. ids (.. prefix ".hintergrund"))
-                                         :frame (. ids (.. prefix ".rahmen"))
+                                         :background (. ids (.. prefix ".background"))
+                                         :frame (. ids (.. prefix ".frame"))
                                          :minus (. ids minus-id) :plus (. ids plus-id)
                                          :minus-symbol (. ids (.. minus-id ".symbol"))
                                          :plus-symbol (. ids (.. plus-id ".symbol"))
-                                         :elements (listed [field-id minus-id plus-id (.. prefix ".hintergrund")
-                                                            (.. prefix ".rahmen")] true)
+                                         :elements (listed [field-id minus-id plus-id (.. prefix ".background")
+                                                            (.. prefix ".frame")] true)
                                          ;; Die Symbole der Schrittknöpfe und die Leiste färben sich mit (gesperrt),
                                          ;; ohne Treffer.
                                          :pointers (listed [field-id minus-id plus-id (.. minus-id ".symbol")
-                                                            (.. plus-id ".symbol") (.. prefix ".hintergrund")
+                                                            (.. plus-id ".symbol") (.. prefix ".background")
                                                             (.. prefix ".spur") (.. prefix ".fuellung")] true)
                                          :pointer-base bases
                                          :focus (. ids field-id) :value 0 :saved 0 :on-change opts.on-change
@@ -1121,7 +1121,7 @@
 
 (fn install-bridge [record callbacks]
   "Legt den Rückruf des Menüs in die Tabelle des aktuellen Skripts (einmal je Öffnen)."
-  (let [name (.. record.prefix ".waehlen")]
+  (let [name (.. record.prefix ".pick")]
     (tset callbacks name (fn [id _item] (choose record id callbacks)))
     name))
 
@@ -1342,7 +1342,7 @@
   :absolute (Druck setzt den Griff mit der Mitte unter den Zeiger, Ziehen bleibt absolut)."
   (let [opts (or options {})
         (x y w h) (table.unpack (or opts.rect [0 0 (metrics.get :slider-width) (metrics.get :slider-height)]))
-        prefix (.. "regler-" (tostring (next-counter)))
+        prefix (.. "slider-" (tostring (next-counter)))
         ids {}
         root-id (.. prefix ".root")
         bed-id (.. prefix ".bett")
@@ -1448,17 +1448,17 @@
   :target (Textelement, dessen Text durchsucht wird) :replace :on-change :on-submit :enabled :font :size."
   (let [opts (or options {})
         (x y w h) (table.unpack (or opts.rect [0 0 320 (metrics.get :field-height)]))
-        prefix (.. "suche-" (tostring (next-counter)))
+        prefix (.. "search-" (tostring (next-counter)))
         ids {}
         root-id (.. prefix ".root")
         query-id (.. prefix ".text")
-        clear-id (.. prefix ".leeren")
-        prev-id (.. prefix ".zurueck")
-        next-id (.. prefix ".weiter")
-        case-id (.. prefix ".gross")
-        word-id (.. prefix ".wort")
+        clear-id (.. prefix ".clear")
+        prev-id (.. prefix ".back")
+        next-id (.. prefix ".next")
+        case-id (.. prefix ".case")
+        word-id (.. prefix ".word")
         status-id (.. prefix ".stand")
-        replace-id (.. prefix ".ersetzen")
+        replace-id (.. prefix ".replace")
         replacement-id (.. prefix ".ersatz")
         button 30
         replace? (= opts.replace true)
@@ -1475,7 +1475,7 @@
                           :align-x :center :align-y :center
                           :pointer {:ignore true}}]])
         tree [:free {:id root-id :rect [x y w h]}
-              [:box {:id (.. prefix ".hintergrund") :style :entry :rect [x y query-w query-h]
+              [:box {:id (.. prefix ".background") :style :entry :rect [x y query-w query-h]
                      :pointer {:hit true}}]
               ;; Das Suchfeld ordnet seinen Text im Stapel an: links mit Innenabstand, senkrecht mittig.
               [:free {:id (.. prefix ".feld") :rect [x y query-w query-h] :layout :stack}
@@ -1501,7 +1501,7 @@
               [:text {:id status-id :text "" :style :dim :size (metrics.get :font-body) :align-y :center
                       :rect [(+ x 70) (+ y (/ h 2) 2) (- w 74) (- (/ h 2) 2)]
                       :pointer {:ignore true}}]
-              [:box {:id (.. prefix ".rahmen") :style :entry :rect [x y query-w query-h] :hidden true
+              [:box {:id (.. prefix ".frame") :style :entry :rect [x y query-w query-h] :hidden true
                      :pointer {:ignore true}}]]
         tree (if replace?
                  (do (table.insert tree 9
@@ -1512,8 +1512,8 @@
                  tree)
         root (ui.build-under tree {:parent opts.parent :ids ids :routes (routes-under opts.parent)})
         record (remember :search prefix {:root root :query (. ids query-id)
-                                          :background (. ids (.. prefix ".hintergrund"))
-                                          :frame (. ids (.. prefix ".rahmen"))
+                                          :background (. ids (.. prefix ".background"))
+                                          :frame (. ids (.. prefix ".frame"))
                                           :clear (. ids clear-id) :previous (. ids prev-id) :next (. ids next-id)
                                           :case-toggle (. ids case-id) :case-label (. ids (.. case-id ".label"))
                                           :word-toggle (. ids word-id) :word-label (. ids (.. word-id ".label"))
@@ -1523,10 +1523,10 @@
                                                      (. ids prev-id) true (. ids next-id) true (. ids case-id) true
                                                      (. ids word-id) true (. ids status-id) true
                                                      (. ids replace-id) true (. ids replacement-id) true
-                                                     (. ids (.. prefix ".hintergrund")) true
-                                                     (. ids (.. prefix ".rahmen")) true}
+                                                     (. ids (.. prefix ".background")) true
+                                                     (. ids (.. prefix ".frame")) true}
                                           :pointers {(. ids query-id) true
-                                                     (. ids (.. prefix ".hintergrund")) true
+                                                     (. ids (.. prefix ".background")) true
                                                      (. ids clear-id) true (. ids prev-id) true
                                                      (. ids next-id) true (. ids case-id) true
                                                      (. ids word-id) true (. ids replace-id) true

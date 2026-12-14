@@ -585,6 +585,50 @@
             (after-job actions (fn [] (string.format "%s %s auf %s" (if (= count 2) "Doppelklick" "Klick")
                                                      (. {1 "links" 2 "Mitte" 3 "rechts"} button) description))))))
 
+;;; Befehle des Registers
+
+(fn commands-host []
+  (let [commands (require :editor_commands)
+        host (commands.host)]
+    (when (not host)
+      (fail "Dieses Programm hat kein Befehlsregister gemeldet (editor_commands.set-host)."))
+    (values commands host)))
+
+(fn commands-form [rest]
+  (let [(commands host) (commands-host)
+        context (host.context)
+        entries (commands.items {:context context :palette true :shortcut host.shortcut})
+        needle (rest:lower)
+        lines []
+        shown []]
+    (each [_ entry (ipairs entries)]
+      (let [haystack (: (.. entry.id " " entry.label " " entry.group) :lower)]
+        (when (or (= needle "") (haystack:find needle 1 true))
+          (table.insert shown {:id entry.id :label entry.label :group entry.group :shortcut entry.shortcut
+                               :enabled entry.enabled :checked entry.checked})
+          (table.insert lines (string.format "%s  %q  [%s]%s  %s%s" entry.id entry.label entry.group
+                                             (if entry.shortcut (.. "  " entry.shortcut) "")
+                                             (if entry.enabled "aktiv" "gesperrt")
+                                             (if entry.checked "  angehakt" ""))))))
+    (table.insert lines 1 (string.format "%d Befehle" (length shown)))
+    (values (table.concat lines "\n") nil {:count (length shown) :commands (json.array shown)})))
+
+(fn run-form [rest]
+  (when (= rest "") (fail "run braucht eine Befehlskennung (siehe commands)"))
+  (let [(commands host) (commands-host)
+        context (host.context)
+        record (commands.find rest)]
+    (when (not record) (fail (.. "unbekannter Befehl: " rest)))
+    (when (not (commands.enabled? rest context)) (fail (.. "gesperrt: " record.label)))
+    (var outcome nil)
+    (values ""
+            (make-job [(fn [] (set outcome (host.invoke rest)))]
+                      (fn []
+                        (values (not= outcome false)
+                                (string.format "Befehl %s (%s) %s" rest record.label
+                                               (if (= outcome false) "abgelehnt" "ausgeführt"))
+                                {:command rest :ok (not= outcome false)}))))))
+
 ;;; Die Kurzformen: je Wort eine Funktion (Rest) → Text, Auftrag, Daten
 
 (fn pointer-form [rest]
@@ -639,11 +683,21 @@
     (values "" (after-job [(fn [] (engine.control-wheel dx dy))]
                           (fn [] (string.format "Rad %s senkrecht, %s waagerecht" (num-text dy) (num-text dx)))))))
 
+(fn split-combo [codes]
+  "Umschalter und Taste einer Kombination getrennt: die Umschalter (alle außer dem letzten Code) und die Taste."
+  (values (icollect [i code (ipairs codes)] (when (< i (length codes)) code)) [(. codes (length codes))]))
+
 (fn key-form [rest]
+  ;; Wie an einer Tastatur: Umschalter einen Schritt vor der Taste drücken und einen Schritt nach ihr loslassen. In
+  ;; einem Schritt gedrückt kämen die Ereignisse in der Folge der Scancodes an (K vor Strg), und die Taste sähe den
+  ;; Umschalter nicht.
   (let [actions []]
     (each [_ codes (ipairs (combos-of rest))]
-      (table.insert actions (keys-down-action codes))
-      (table.insert actions (keys-up-action codes)))
+      (let [(mods key) (split-combo codes)]
+        (when (> (length mods) 0) (table.insert actions (keys-down-action mods)))
+        (table.insert actions (keys-down-action key))
+        (table.insert actions (keys-up-action key))
+        (when (> (length mods) 0) (table.insert actions (keys-up-action mods)))))
     (values "" (after-job actions (fn [] (.. "Taste " rest))))))
 
 (fn hold-form [rest]
@@ -687,6 +741,8 @@
 ;; Wort → {Funktion braucht-Kanal}
 (local forms
   {:find [find-form false]
+   :commands [commands-form false]
+   :run [run-form true]
    :pointer [pointer-form false]
    :move [move-form true]
    :hover [(fn [rest] (let [(x y _ description) (resolve-target rest)]

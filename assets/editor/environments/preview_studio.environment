@@ -1,0 +1,10 @@
+environment 1
+# Vorschau des Editors „Studio“ (Materialreiter, Modellreiter, Kleinbilder): neutraler Himmelsverlauf (hell oben,
+# dunkler Boden) als Spiegelung, Fülle und Kante; Schlüssellicht ist die eine weiße Sonne der Bühne. Ihre Richtung
+# setzt editor_preview_stage.fnl nach der Ansicht (links über der Kamera, Höhe 40° über der Welt); die Richtung hier
+# gilt nur, solange keine Kamera gesetzt ist. Abgestimmt in Block 7a-2 (Gruppe editor_preview_light) für Tonwertkurve
+# neutral und Look none: 18-%-Grau Median 118, oben 1,32 × unten; polierter Stahl spiegelt den Verlauf.
+sun direction=0.6,0.7,0.4 color=1,1,1
+ambient color=0.02,0.02,0.02
+sky zenith=0.56,0.56,0.57 horizon=0.22,0.22,0.23 ground=0.025,0.025,0.025
+exposure factor=1 compensation=0

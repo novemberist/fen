@@ -6,7 +6,7 @@
 ;; Rückgängig liegt deshalb beim Aufrufer (Dokumentmodell). Nur Ansicht, Auswahl und Abspielmarke gehören dem Widget.
 ;;
 ;;   (local timeline (require :ui_widgets_timeline))
-;;   (timeline.add-root :haupt root routes)
+;;   (timeline.add-root :main root routes)
 ;;   (local z (timeline.create {:parent root :rect [0 400 1280 320] :fps 30
 ;;                              :data {:tracks [{:id "tuer" :name "Tür" :keys [0 0.5 1]}]
 ;;                                     :ranges [{:id "spiel" :label "Wiedergabe" :start 0 :end 2 :shade true}]}

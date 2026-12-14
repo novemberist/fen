@@ -5,7 +5,7 @@
 ;; und Ablegen, Spaltenköpfe und Messen mit dem nativen Layout.
 ;;
 ;;   (local data (require :ui_widgets_data))
-;;   (data.add-root :haupt root routes)               ; Wächter :basic und :data
+;;   (data.add-root :main root routes)               ; Wächter :basic und :data
 ;;   (local liste (data.list {:parent root :rect [20 20 300 200]
 ;;                            :rows [{:label "Alpha"} {:label "Beta"}]
 ;;                            :selection :single :on-select "gewaehlt" :on-activate "geoeffnet"}))
@@ -918,11 +918,11 @@
 ;; --- Bau einer Ansicht ---
 
 (fn header-description [view prefix]
-  (let [header [:box {:id (.. prefix ".kopf") :style :table-header :layout :line :dir :row
+  (let [header [:box {:id (.. prefix ".header") :style :table-header :layout :line :dir :row
                       :height (header-height) :gap 0 :padding [(pad-x) 0 (pad-x) 0]
                       :pointer {:ignore true}}]]
     (for [column 1 view.column-count]
-      (table.insert header [:text {:id (.. prefix ".kopf" column) :text "" :style :table-header
+      (table.insert header [:text {:id (.. prefix ".header" column) :text "" :style :table-header
                                    :font view.font :size view.size :padding 0 :wrap false
                                    :align-y :center :pointer {:ignore true}}]))
     header))
@@ -961,11 +961,11 @@
   Liefert den Eintrag; er liegt in engine.state und übersteht F5."
   (let [opts (or options {})
         (x y w h) (table.unpack (or opts.rect [0 0 300 200]))
-        prefix (next-prefix (or opts.kind :liste))
+        prefix (next-prefix (or opts.kind :list))
         ids {}
         columns (or opts.columns [{:grow 1}])
         view {:prefix prefix :ids ids :root nil :viewport nil :content nil :track nil :thumb nil
-              :kind (or opts.kind :liste)
+              :kind (or opts.kind :list)
               :frame nil :slots [] :pool {:lines {} :slots 0 :first nil} :rows [] :row-count 0
               :visible [] :selected (or opts.selected 0) :selection-mode (or opts.selection :single)
               :multi (multi.multi-selection) :row-height (or opts.row-height (row-height))
@@ -1000,16 +1000,16 @@
     (set view.root (. ids (.. prefix ".root")))
     (when view.header
       (ui.build-under (header-description view prefix) {:parent view.root :ids ids}))
-    (set view.header (. ids (.. prefix ".kopf")))
+    (set view.header (. ids (.. prefix ".header")))
     (when view.header
       (for [column 1 view.column-count]
-        (table.insert view.header-texts (. ids (.. prefix ".kopf" column)))))
+        (table.insert view.header-texts (. ids (.. prefix ".header" column)))))
     (ui.build-under [:box {:id (.. prefix ".sicht") :layout :scroll :style :panel
                             :pointer {:hit true :wheel true} :focusable true :takes-arrows true}]
                      {:parent view.root :ids ids})
     (set view.viewport (. ids (.. prefix ".sicht")))
-    (ui.build-under [:free {:id (.. prefix ".inhalt")}] {:parent view.viewport :ids ids})
-    (set view.content (. ids (.. prefix ".inhalt")))
+    (ui.build-under [:free {:id (.. prefix ".content")}] {:parent view.viewport :ids ids})
+    (set view.content (. ids (.. prefix ".content")))
     (ui.build-under [:box {:id (.. prefix ".spur") :style :scrollbar-track :pointer {:hit true}}]
                      {:parent view.root :ids ids})
     (set view.track (. ids (.. prefix ".spur")))
@@ -1017,10 +1017,10 @@
                             :pointer {:hit true :drag true}}]
                      {:parent view.root :ids ids})
     (set view.thumb (. ids (.. prefix ".griff")))
-    (ui.build-under [:box {:id (.. prefix ".rahmen") :style :entry :hidden true
+    (ui.build-under [:box {:id (.. prefix ".frame") :style :entry :hidden true
                             :pointer {:ignore true}}]
                      {:parent view.root :ids ids})
-    (set view.frame (. ids (.. prefix ".rahmen")))
+    (set view.frame (. ids (.. prefix ".frame")))
     (engine.set-element-style-property view.frame 0 0 0 0 0)
     ;; Einfügelinie beim Ziehen zwischen Zeilen (Rolle der Reiterlinie; ohne sie keine Linie).
     (when view.drop-zones (set view.drop-mark ((. (require :ui_tab_mark) :create) view.root)))

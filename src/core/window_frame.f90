@@ -42,7 +42,8 @@ module window_frame
     public :: frame_hit_test, frame_hit
     public :: frame_request, frame_requested, frame_set_window, frame_set_scale
     public :: frame_clear_drag_areas, frame_add_drag_area, frame_drag_area_count, frame_set_border, frame_border
-    public :: frame_take_double_click, frame_reset, frame_reset_window, frame_bind, frame_unbind
+    public :: frame_take_double_click, frame_set_close_asks, frame_close_asks, frame_note_close, frame_take_close
+    public :: frame_reset, frame_reset_window, frame_bind, frame_unbind
     public :: frame_note_pointer, frame_pointer_left, frame_pointer_entered, frame_button_down, frame_button_up, &
         frame_tick, frame_drag_paused, frame_leave_second
     public :: frame_set_trace, frame_trace, frame_trace_callback, frame_trace_flush, frame_check_note
@@ -113,6 +114,10 @@ module window_frame
     logical :: tracing = .false.
     integer :: trace_count = 0
     character(len=TRACE_WIDTH) :: trace_ring(TRACE_LINES) = ""
+
+    ! Mit close_asks beendet der Schließwunsch des Fensters (Knopf der Leiste des Systems) das Programm nicht selbst;
+    ! er wartet als close_wanted auf das Skript (frame_take_close), das nach einer Rückfrage quit ruft.
+    logical, save :: close_asks = .false., close_wanted = .false.
 
 contains
 
@@ -601,6 +606,33 @@ contains
         happened = frames(s)%double_clicks /= frames(s)%double_clicks_taken
         frames(s)%double_clicks_taken = frames(s)%double_clicks
     end function frame_take_double_click
+
+    ! Ob der Schließwunsch des Fensters auf das Skript wartet, statt selbst zu beenden (Vorgabe nein).
+    subroutine frame_set_close_asks(on)
+        logical, intent(in) :: on
+
+        close_asks = on
+        if (.not. on) close_wanted = .false.
+    end subroutine frame_set_close_asks
+
+    function frame_close_asks() result(asks)
+        logical :: asks
+
+        asks = close_asks
+    end function frame_close_asks
+
+    ! platform%poll meldet den Schließwunsch des Fensters (nur mit close_asks).
+    subroutine frame_note_close()
+        close_wanted = .true.
+    end subroutine frame_note_close
+
+    ! Ob seit der letzten Abfrage ein Schließwunsch kam (einmal je Wunsch).
+    function frame_take_close() result(wanted)
+        logical :: wanted
+
+        wanted = close_wanted
+        close_wanted = .false.
+    end function frame_take_close
 
     ! Merkt sich, ob die eigene Leiste verlangt ist (platform%open, vor dem Fenster).
     subroutine frame_request(own)

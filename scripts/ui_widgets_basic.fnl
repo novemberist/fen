@@ -6,7 +6,7 @@
 ;; Schritt.
 ;;
 ;;   (local basic (require :ui_widgets_basic))
-;;   (basic.add-root :haupt root routes)          ; Wurzel mit dem Wächter :basic
+;;   (basic.add-root :main root routes)          ; Wurzel mit dem Wächter :basic
 ;;   (local knopf (basic.button {:parent root :rect [20 20 160 40] :text "Sichern"
 ;;                               :symbol "save" :on-click "gesichert"}))
 ;;   (basic.hint knopf "Speichert die Szene" {:header "Speichern"})

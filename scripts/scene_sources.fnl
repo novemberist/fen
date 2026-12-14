@@ -341,7 +341,7 @@
   (let [marks (or (. followed instance) (let [fresh {}] (tset followed instance fresh) fresh))
         (keys prefixes seen) (changed-keys instance marks)]
     (if (not keys) (follow-children instance)
-        (let [doc (or (?. instance :options :preview-document) (live-document instance.path))
+        (let [doc (live-document instance.path)
               (data cause) (if doc doc.data (scene-text.read-scene (or (file-text instance.path) "") instance.path))
               (nodes templates) (when data (nodes-of-document instance data))]
           (if (not data) (values nil cause)

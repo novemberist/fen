@@ -512,8 +512,8 @@ contains
     end subroutine time_tools
 
     ! Befehlskanal ins laufende Spiel (--listen name; engine_listen_start in dev_bootstrap.lua): legt das Verzeichnis
-    ! build/control/<name>/ mit der Nummer dieses Prozesses an. Liefert, ob der Lauf lauscht; name besteht nur aus
-    ! Buchstaben, Ziffern, Unterstrich und Bindestrich (das prüft das Hauptprogramm).
+    ! build/control/<name>/ (oder, mit /, das genannte Verzeichnis) mit der Nummer dieses Prozesses an. Liefert, ob der
+    ! Lauf lauscht; name enthält keine Anführungszeichen und keinen Rückstrich (das prüft das Hauptprogramm).
     function listen(self, name) result(running)
         class(script_vm), intent(inout) :: self
         character(len=*), intent(in) :: name

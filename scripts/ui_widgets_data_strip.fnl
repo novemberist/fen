@@ -28,7 +28,7 @@
 (fn next-prefix []
   (let [state (store)]
     (set state.counter (+ state.counter 1))
-    (.. "streifen-" state.counter)))
+    (.. "strip-" state.counter)))
 
 (fn top-root [element]
   (var current element)

@@ -230,20 +230,20 @@
 ;; und kleine Markierungen (fehlt er, gilt :accent; Kontrast zu S3 mindestens 3). Gleicher OKLCH-Farbton in beiden
 ;; Themen (Bernstein 78, Schiefer 250, Petrol 205), nur Helligkeit und Buntheit unterscheiden sich. Der vierte Akzent,
 ;; Graphit, hat keinen Farbton und liest seine Werte aus der Leiter (`accent-of`). Ein aktives Symbol auf neutraler
-;; Fläche trägt den starken Ton (`define` :symbol). Vorgabe: :bernstein. Auswahlfläche: dunkel OKLCH L 0,44 und
+;; Fläche trägt den starken Ton (`define` :symbol). Vorgabe: :amber. Auswahlfläche: dunkel OKLCH L 0,44 und
 ;; Buntheit 0,085/0,075/0,065, hell L 0,87 und Buntheit 0,085/0,06/0,055. Gemessen (WCAG, Text des warmen Graus):
 ;; dunkel 6,18/6,12/5,92:1, hell 11,0/11,1/11,3:1; gedimmter Text hell 4,6:1. Es bleibt eine Rolle und ein Ton
 ;; (`:accent-soft`). Dunkles Bernstein L 0,43, Buntheit 0,07, Farbton 65 statt 78 (bei geringer Helligkeit läse 78
 ;; senfig): `#6a4723`, Text darauf 6,5:1.
 (local ACCENTS
-  {:bernstein {:dark {:accent 0xd3a150 :accent-text 0x1f1f1f :accent-soft 0x6a4723 :accent-match 0x244f59}
+  {:amber {:dark {:accent 0xd3a150 :accent-text 0x1f1f1f :accent-soft 0x6a4723 :accent-match 0x244f59}
                :light {:accent 0xbf8f3c :accent-text 0x1f1f1f :accent-soft 0xf3ce94 :accent-match 0xd6ecf9 :accent-mark 0xa06b01}}
-   :schiefer {:dark {:accent 0x4c78a5 :accent-text 0xffffff :accent-soft 0x30557a :accent-match 0x515019 :accent-mark 0x6190c1}
+   :slate {:dark {:accent 0x4c78a5 :accent-text 0xffffff :accent-soft 0x30557a :accent-match 0x515019 :accent-mark 0x6190c1}
               :light {:accent 0x3b6692 :accent-text 0xffffff :accent-soft 0xb7d8fb :accent-match 0xfbf8ca}}
    :petrol {:dark {:accent 0x2a7f88 :accent-text 0xffffff :accent-soft 0x1b5d64 :accent-match 0x65461e :accent-mark 0x429ba5}
             :light {:accent 0x157079 :accent-text 0xffffff :accent-soft 0xaadfe5 :accent-match 0xffecc1}}})
 
-(local ACCENT-NAMES [:bernstein :schiefer :petrol :graphit])
+(local ACCENT-NAMES [:amber :slate :petrol :graphite])
 (local TONE-NAMES [:warm :neutral])
 
 (fn accent-of [mode tone accent]
@@ -251,17 +251,17 @@
   Namen gelten als der Vorgabeakzent."
   (let [g (. GRAU (.. mode "-" tone))
         l g.ladder]
-    (if (= accent :graphit)
+    (if (= accent :graphite)
         (if (= mode :dark)
             {:accent g.dim :accent-text (. l 1) :accent-soft (. l 6) :accent-mark g.dim :accent-match 0x515019}
             {:accent g.dim :accent-text 0xffffff :accent-soft (. l 6) :accent-mark g.dim :accent-match 0xfbf8ca})
-        (let [a (or (. ACCENTS accent) ACCENTS.bernstein)
+        (let [a (or (. ACCENTS accent) ACCENTS.amber)
               v (. a mode)]
           {:accent v.accent :accent-text v.accent-text :accent-soft v.accent-soft
            :accent-match v.accent-match :accent-mark (or v.accent-mark v.accent)}))))
 
 ;; Eine Auswahlfarbe in beiden Themen: Vorgabe ist hell wie dunkel Bernstein.
-(local DEFAULT-ACCENT {:dark :bernstein :light :bernstein})
+(local DEFAULT-ACCENT {:dark :amber :light :amber})
 
 ;; Zustandssprache des Gestaltungssystems: die benannten Werte, die jede Rolle
 ;; der Grauleiter-Themen gleich nutzt. Hover und gedrückt sind eine und zwei Stufen der Leiter heller (`stepped`),
@@ -1170,7 +1170,7 @@
   "Lädt das Thema in den Stilvorrat: Maße, Rollen und Schriften. `name` ist :dark (Vorgabe) oder :light, das
   Grauleiter-Thema, oder :adwaita-dark/:adwaita-light, die Palette von libadwaita (ohne Tone und Akzent). options:
     :tone  Grauton des Grauleiter-Themas, :warm (Vorgabe) oder :neutral
-    :accent  Akzent, :bernstein, :schiefer, :petrol oder :graphit; ohne Angabe die Vorgabe des Themas (Bernstein, dunkel
+    :accent  Akzent, :amber, :slate, :petrol oder :graphite; ohne Angabe die Vorgabe des Themas (Bernstein, dunkel
              und hell Bernstein). Ein Aufruf mit neuem Akzent färbt die Oberfläche sofort um.
     :scale  Skalierung statt der jetzigen (engine.ui-scale), etwa 1 oder 2 für Prüfungen
     :sans :mono  Pfade der Schriften (Vorgabe assets/fonts/AdwaitaSans-Regular.ttf und AdwaitaMono-Regular.ttf)

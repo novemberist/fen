@@ -4,7 +4,7 @@
 ;; Spaltenköpfe und feste oder wachsende Spalten.
 ;;
 ;;   (local data (require :ui_widgets_data))
-;;   (data.add-root :haupt root routes)
+;;   (data.add-root :main root routes)
 ;;   (local liste (data.list {:parent root :rect [20 20 320 200]
 ;;                            :rows [{:label "Alpha" :symbol "file" :marked true}]
 ;;                            :selection :single :on-select "gewaehlt" :on-activate "geoeffnet"
@@ -30,7 +30,7 @@
   "Liste: Zeilen mit Text, Symbol, Farbe und Marke, Auswahl, Tastatur, Doppelklick, Ziehen, Bildlauf.
   options wie data_view.create, dazu wie hier beschrieben."
   (let [opts (or options {})]
-    (data.create (merge opts {:kind :liste :icon (= opts.icon true) :mark (= opts.mark true)
+    (data.create (merge opts {:kind :list :icon (= opts.icon true) :mark (= opts.mark true)
                               :swatch (= opts.swatch true) :drop (= opts.drag true)}))))
 
 (fn column-cells [columns row]

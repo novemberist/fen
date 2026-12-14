@@ -5,7 +5,7 @@
 ;;   (local {: Thing : spawn : add-component : set-position : grounded? : each-touch} (require :things))
 ;;
 ;;   (struct Crate Thing [entity weight])            ; ein Struct unter Thing braucht das Feld entity
-;;   (local crate (add-component (spawn "assets/models/uv_cube.obj") Crate {:weight 3}))
+;;   (local crate (add-component (spawn "assets/editor/models/uv_cube.obj") Crate {:weight 3}))
 ;;   (set-position crate 0 2 0)                      ; dieselbe Funktion wie (set-position 17 0 2 0)
 ;;   (method grounded? [(c Crate)] true)             ; eigene Methode für den eigenen Typ
 ;;

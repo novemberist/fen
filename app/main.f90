@@ -9,7 +9,8 @@ program fen
     use :: parallel, only: set_thread_count, thread_count
     use :: project, only: PROJECT_FILE, game_project, read_project, set_game_root, &
         set_start_scene_override, background_fps_default, canonical_directory, choose_write_root, &
-        enter_engine_root, normalized_absolute, set_environment, unset_environment, switch_on
+        enter_engine_root, normalized_absolute, set_environment, unset_environment, switch_on, &
+        dev_key_rule, APPLICATION_BACKGROUND_FPS
     use :: engine_views, only: views_any_ready, views_refs
     use :: api_views, only: views_fit_boxes
     use :: engine_reflection_probes, only: shown_array, shown_info, shown_rows, reflection_probes_quiet
@@ -159,6 +160,9 @@ program fen
         "--game verzeichnis    startet das Spiel in diesem Verzeichnis (mit project.game, scripts/ und assets/); Assets und", &
         "                      --script gelten dann relativ dazu; fehlt das Skript dort,", &
         "                      gilt das unter scripts/ der Engine", &
+        "--editor [verzeichnis]  startet den Editor; mit Verzeichnis (mit project.game) öffnet er dieses Projekt, ohne", &
+        "                      die Projektwahl. Fenster 1280 × 720 mit eigener Leiste, Zeichnen nur bei Änderung,", &
+        "                      Entwicklertasten nur mit Strg+Umschalt; --script nimmt ein Drehbuch statt des Editors", &
         "--open verzeichnis    öffnet ein Projekt (Verzeichnis mit project.game) als", &
         "                      Arbeitsbereich für Werkzeuge; Assets und Verzeichnislisten suchen dann zuerst dort, dann in", &
         "                      dem Spiel, dann in der Engine", &
@@ -172,7 +176,8 @@ program fen
         "--listen [name]       Befehlskanal: Das laufende Spiel beantwortet Anfragen (Abzug, Foto, Pause,", &
         "                      Schritte, Fennel-Ausdruck) über Dateien in build/control/<name>/ (ohne Name: main), in", &
         "                      jedem Bild, auch in der Pause; jede Anfrage steht mit Schritt in build/control/<name>/log.", &
-        "                      Nur im Entwicklungsmodus", &
+        "                      Ein Wert mit / ist das Verzeichnis des Kanals selbst (so gibt der Editor seinem Spiel", &
+        "                      den Ort vor). Nur im Entwicklungsmodus", &
         "--mcp                 MCP-Server auf stdin/stdout (JSON-RPC, eine Zeile je Nachricht) statt eines Spiels: Er startet", &
         "                      Engine-Programme und steuert sie über den Befehlskanal (Werkzeuge launch, attach, eval, shot,", &
         "                      click, find …); setzt --headless, stdout trägt nur JSON-RPC. Nur im Entwicklungsmodus"]
@@ -193,6 +198,10 @@ program fen
     ! --window-decoration: own oder native gilt vor der Angabe in project.game; leer: keine Angabe.
     character(len=:), allocatable :: decoration_argument
     logical :: script_explicit
+    ! --editor: Start des Editors (scripts/editor.fnl) mit seinen Fenstereinstellungen statt einer Projektdatei.
+    logical :: editor_mode
+    ! Die Option, die den Arbeitsbereich nannte (für die Fehlermeldung).
+    character(len=8) :: workspace_option
     character(len=:), allocatable :: frame_log_path, load_log_path
     integer :: frame_log_unit, frame_log_status
     real(c_double) :: logged_physics, logged_script
@@ -858,6 +867,27 @@ program fen
     end if
 
 contains
+
+    ! Wert von --listen: ein Name (Buchstaben, Ziffern, _ und -, höchstens 64 Zeichen) oder, mit /, das Verzeichnis
+    ! des Kanals. Das Verzeichnis landet in einem Lua-Text und in einfachen Anführungszeichen der Shell: keine
+    ! Anführungszeichen, kein Rückstrich, keine Steuerzeichen, kein Glied .., und sein letztes Glied ist ein Name.
+    pure logical function listen_value_ok(value) result(ok)
+        character(len=*), intent(in) :: value
+        integer :: i, last
+
+        if (index(value, "/") == 0) then
+            ok = len(value) > 0 .and. len(value) <= 64 .and. verify(value, LISTEN_CHARACTERS) == 0
+            return
+        end if
+        ok = .false.
+        if (len(value) > 1024 .or. index(value, "..") > 0) return
+        do i = 1, len(value)
+            if (iachar(value(i:i)) < 32 .or. index('"''\', value(i:i)) > 0) return
+        end do
+        last = index(value, "/", back=.true.)
+        if (last == len(value)) return
+        ok = len(value) - last <= 64 .and. verify(value(last + 1:), LISTEN_CHARACTERS) == 0
+    end function listen_value_ok
 
     ! Legt die geltenden Obergrenzen fest: Befehlszeile vor project.game; background-fps ohne Angabe nach
     ! background_fps_default (project.f90).
@@ -1651,6 +1681,8 @@ contains
         track_path = ""
         listen_name = ""
         mcp_server = .false.
+        editor_mode = .false.
+        workspace_option = "--open"
         listening = .false.
         made_directory = ""
         model_path = ""
@@ -1808,8 +1840,9 @@ contains
                     call get_command_argument(argument_index + 1, argument)
                     if (argument(1:2) /= "--") listen_name = text_value("--listen")
                 end if
-                if (verify(listen_name, LISTEN_CHARACTERS) /= 0 .or. len(listen_name) > 64) then
-                    print '(a)', "--listen erwartet einen Namen aus Buchstaben, Ziffern, _ und - (höchstens 64 Zeichen)"
+                if (.not. listen_value_ok(listen_name)) then
+                    print '(a)', "--listen erwartet einen Namen aus Buchstaben, Ziffern, _ und - (höchstens 64 Zeichen)" &
+                        // " oder ein Verzeichnis mit / (ohne Anführungszeichen, Rückstrich und ..)"
                     error stop 2
                 end if
             case ("--threads")
@@ -1845,8 +1878,19 @@ contains
                 end if
             case ("--game")
                 game_directory = text_value("--game")
+            case ("--editor")
+                ! Das Projekt ist freigestellt: Was folgt und nicht mit „--“ beginnt, ist es.
+                editor_mode = .true.
+                if (argument_index < command_argument_count()) then
+                    call get_command_argument(argument_index + 1, argument)
+                    if (argument(1:2) /= "--") then
+                        workspace_argument = text_value("--editor")
+                        workspace_option = "--editor"
+                    end if
+                end if
             case ("--open")
                 workspace_argument = text_value("--open")
+                workspace_option = "--open"
             case ("--start-scene")
                 start_scene_argument = text_value("--start-scene")
                 ! Bedingungen verschachtelt: .or. wertet nicht verkürzt aus (ein leerer Text hätte kein erstes Zeichen).
@@ -1925,6 +1969,10 @@ contains
             print '(a)', "--mcp gibt es nur im Entwicklungsmodus (ohne --release): Der Server steuert Programme über den Befehlskanal."
             error stop 2
         end if
+        if (editor_mode .and. (len(game_directory) > 0 .or. len(model_path) > 0 .or. mcp_server)) then
+            print '(a)', "--editor startet den Editor selbst und läuft ohne --game, --model und --mcp."
+            error stop 2
+        end if
         if (mcp_server .and. (len(game_directory) > 0 .or. len(model_path) > 0)) then
             print '(a)', "--mcp ist der Server selbst und läuft ohne --game und --model; Spiele startet sein Werkzeug launch."
             error stop 2
@@ -1989,6 +2037,19 @@ contains
             script_source = settings%script
         end if
 
+        ! Der Editor hat keine Projektdatei: Seine Einstellungen stehen hier, ein geöffnetes Projekt ist sein
+        ! Arbeitsbereich (wie --open).
+        if (editor_mode) then
+            settings%title = "Fen Editor"
+            settings%width = 1280
+            settings%height = 720
+            settings%redraw = 1
+            settings%own_frame = .true.
+            settings%dev_keys = dev_key_rule("ctrl+shift")
+            settings%background_fps = APPLICATION_BACKGROUND_FPS
+            if (.not. script_explicit) script_source = "scripts/editor.fnl"
+        end if
+
         ! Ein ausdrücklich geöffnetes Projekt ist der Arbeitsbereich der Werkzeuge; Assets und Verzeichnislisten
         ! suchen zuerst dort, dann im Projekt, dann in der Engine. Ohne --open gilt nur Projekt und Engine.
         ! Die Startszene aus --start-scene gilt vor der aus project.game (nur, was Skripte über project-setting lesen).
@@ -1997,7 +2058,7 @@ contains
 
         if (len(workspace_argument) > 0) then
             if (.not. open_workspace(workspace_argument, workspace_error)) then
-                print '(3a)', "--open: ", workspace_error
+                print '(3a)', trim(workspace_option), ": ", workspace_error
                 error stop 2
             end if
         end if

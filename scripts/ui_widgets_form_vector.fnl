@@ -5,7 +5,7 @@
 ;; (Rückgängig je Komponente, weil jede Übernahme ein eigener Befehl ist).
 ;;
 ;;   (local vector (require :ui_widgets_form_vector))
-;;   (vector.add-root :haupt root routes)              ; Wächter :vector (mit :form für die Textfelder)
+;;   (vector.add-root :main root routes)              ; Wächter :vector (mit :form für die Textfelder)
 ;;   (local v (vector.create {:parent root :rect [20 20 300 22] :value [0 0 0] :on-change "vektor"}))
 ;;   (vector.set-values v [1 2 3])
 ;;
@@ -215,10 +215,10 @@
     (for [index 1 count]
       (let [slot (component-width w count index gap letter-width)
             letter-id (.. prefix ".achse" index)
-            group-id (.. prefix ".gruppe" index)
+            group-id (.. prefix ".group" index)
             field-id (.. prefix ".feld" index)
-            background-id (.. prefix ".hintergrund" index)
-            frame-id (.. prefix ".rahmen" index)
+            background-id (.. prefix ".background" index)
+            frame-id (.. prefix ".frame" index)
             mark-id (.. prefix ".marke" index)
             field-x (+ cursor letter-width (metrics.get :gap-small))
             field-w (math.max 1 (- slot letter-width (metrics.get :gap-small)))
@@ -258,17 +258,17 @@
         (table.insert record.fields (. ids (.. prefix ".feld" index)))
         (table.insert record.letters (. ids (.. prefix ".achse" index)))
         (table.insert record.marks (. ids (.. prefix ".marke" index)))
-        (table.insert record.groups (. ids (.. prefix ".gruppe" index)))
+        (table.insert record.groups (. ids (.. prefix ".group" index)))
         ;; Jede Komponente schneidet ab, sonst ragte ein langer Wert in einem schmalen Feld in das Feld daneben.
-        (engine.set-element-clip (. ids (.. prefix ".gruppe" index)) true)
-        (table.insert record.backgrounds (. ids (.. prefix ".hintergrund" index)))
-        (table.insert record.frames (. ids (.. prefix ".rahmen" index)))
+        (engine.set-element-clip (. ids (.. prefix ".group" index)) true)
+        (table.insert record.backgrounds (. ids (.. prefix ".background" index)))
+        (table.insert record.frames (. ids (.. prefix ".frame" index)))
         (table.insert record.values (or (and opts.value (. opts.value index)) 0))
         (table.insert record.saved "")
         (table.insert record.focused false)
         (table.insert record.typed false)
         (table.insert record.hovered false)
-        (table.insert record.subrecords {:frame (. ids (.. prefix ".rahmen" index))
+        (table.insert record.subrecords {:frame (. ids (.. prefix ".frame" index))
                                          :field (. ids (.. prefix ".feld" index))
                                          :frame-on false}))
       (each [index frame (ipairs record.frames)]

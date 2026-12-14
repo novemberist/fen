@@ -181,7 +181,7 @@ local function report_shown(text, label, always)
   local step = _G.engine and _G.engine["step-number"] and _G.engine["step-number"]() or 0
   if not label then
     report_serial = report_serial + 1
-    label = "abzug-" .. report_serial
+    label = "report-" .. report_serial
   end
   local path, written = require("reports")["write-report"](text, string.format("%06d-%s", step, label))
   if not path then return text .. "\n" .. tostring(written) end
@@ -225,7 +225,7 @@ function engine_command(text)
   end
   local source = text
   local label = text:gsub("[^%w]+", "-"):gsub("^%-+", ""):gsub("%-+$", ""):sub(1, 40)
-  if label == "" then label = "abzug" end
+  if label == "" then label = "report" end
   if not text:match("^%s*%(") then source = string.format("(report %q)", text) end
   local results = {pcall(fennel.eval, source, {correlate = true, ["auto-import"] = true})}
   if results[1] then
@@ -447,6 +447,31 @@ local function console_evaluate(line)
   io.flush()
   collectgarbage("collect")
   collectgarbage("stop")
+end
+
+-- Auswertung für die Eingabezeile der Editor-Konsole. Derselbe Weg wie die Konsole im Fenster und die
+-- Terminal-REPL; engine und state stehen global bereit. Liefert true und die Ausgabe (print-Zeilen und Werte, je
+-- Zeile) oder false und die erste Zeile der Fehlermeldung. Nur im Entwicklungsmodus vorhanden, weil diese Datei
+-- dann geladen wird.
+function engine_eval_fennel(source)
+  local lines = {}
+  local real_print = _G.print
+  _G.print = function(...)
+    local parts = {}
+    for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
+    lines[#lines + 1] = table.concat(parts, "\t")
+  end
+  local results = {pcall(fennel.eval, source, {correlate = true, ["auto-import"] = true})}
+  _G.print = real_print
+  if results[1] then
+    for i = 2, #results do
+      local shown = view_value(results[i])
+      if shown ~= nil and shown ~= "" then lines[#lines + 1] = shown end
+    end
+    return true, table.concat(lines, "\n")
+  end
+  local message = tostring(results[2]):gsub("\27%[[%d;]*m", "")
+  return false, (message:match("^[^\n]*") or message)
 end
 
 local function console_type(text)
@@ -1042,7 +1067,10 @@ local SHORT_FORMS = [[Kurzformen (sonst: Fennel-Ausdruck in Klammern, oder ein A
   shot [name.png]      Foto dieses Bildes nach build/screenshots/ (ohne Name: ask/<Kanal>-<Schritt>.png)
   pause | resume       die Zeit anhalten (alles steht, auch das Skript) | weiterlaufen lassen
   status               nur der Stand (Schritt, Pause, Zeitfaktor), ohne Zeile im Protokoll und ohne Müllabfuhr: für
-                       Fragende, die oft nachsehen
+                       Fragende, die oft nachsehen (der Editor beim Spielen alle 0,5 s)
+  tree [fassung] [kennung]   alle lebenden Entities mit Eltern, Name, Komponenten (scripts/running_tree.fnl), mit
+                       derselben Fassung nur „same“; mit Kennung dazu deren Werte. Wie status ohne Zeile im Protokoll
+                       (der Editor fragt beim Spielen im Takt, Baum „Laufend“)
   step [n]             n Schritte weiter (Vorgabe 1) und wieder Pause; die Antwort kommt nach dem letzten Schritt
   until n              bis zum Schritt n laufen und dort anhalten; die Antwort kommt, wenn er erreicht ist (Fehler,
                        wenn er schon vorbei ist). Für die erste Frage an einen Lauf, der mit --report-at n pause
@@ -1053,8 +1081,8 @@ local SHORT_FORMS = [[Kurzformen (sonst: Fennel-Ausdruck in Klammern, oder ein A
   quit                 das Spiel beenden
   help                 diese Liste
 
-Eingaben und Elemente (Einheit der Oberfläche; jede Eingabe braucht einen Schritt der Spiellogik, in der Pause geht je
-ein Einzelschritt; die Antwort kommt, wenn die Oberfläche geantwortet hat):
+Eingaben, Elemente, Befehle (Einheit der Oberfläche, im Editor dp; jede Eingabe braucht einen Schritt der Spiellogik, in
+der Pause geht je ein Einzelschritt; die Antwort kommt, wenn die Oberfläche geantwortet hat):
   pointer [x y]        Zeiger setzen; ohne Zahlen: Ort, Element darunter, Zeigerform, gehaltene Tasten
   move x y [n] | move <Ziel>      Zeiger in n Schritten (Vorgabe 4) dorthin führen; hover <Ziel> ebenso
   down [taste] | up [taste]       Maustaste halten | loslassen (left, middle, right; Vorgabe left)
@@ -1069,12 +1097,14 @@ ein Einzelschritt; die Antwort kommt, wenn die Oberfläche geantwortet hat):
   find <Suche>         Elemente finden: #name, "Text" (genau) oder Text (enthält), role:rolle, kind:art, @kennung;
                        zeigt Rechteck, Mitte, Zustand, ob erreichbar, Pfad
   <Ziel>               wie die Suche; ein Ort ist x y, hinter einer Suche wählt eine Zahl den n-ten Treffer
+  commands [Filter]    Befehle des Registers (Kennung, Titel, Gruppe, Kürzel, aktiv/gesperrt, angehakt)
+  run <befehl>         einen Befehl des Registers ausführen (wie über das Menü)
 Mit der Marke @json in der ersten Zeile kommt jede Antwort als ein JSON-Objekt {ok, step, paused, scale, text, result}.]]
 
--- Kurzformen für Eingaben und Elemente: scripts/channel_control.fnl (wird erst bei der ersten geladen).
+-- Kurzformen für Eingaben, Elemente und Befehle: scripts/channel_control.fnl (wird erst bei der ersten geladen).
 local CONTROL_VERBS = {pointer = true, move = true, hover = true, down = true, up = true, click = true,
   rclick = true, dclick = true, drag = true, dragby = true, wheel = true, key = true, keydown = true, keyup = true,
-  hold = true, ["repeat"] = true, type = true, release = true, find = true}
+  hold = true, ["repeat"] = true, type = true, release = true, find = true, commands = true, run = true}
 
 short_form = function(text)
   local engine = _G.engine
@@ -1130,6 +1160,12 @@ short_form = function(text)
   elseif word == "note" and rest ~= "" then
     local answer = _G.note(rest)
     return true, answer:match("^Notiz in ") ~= nil, answer
+  elseif word == "tree" then
+    -- Bei --report-at und in der Konsole geht die Liste in eine Datei wie jeder Abzug (der Kanal antwortet weiter
+    -- unten in channel_poll ohne diesen Weg; beide nehmen dieselbe Prüfung der Angaben, running_tree.parse-args).
+    local done, answer = pcall(require("running_tree").answer, rest)
+    if not done then return true, false, "Fehler: " .. tostring(answer) end
+    return true, true, report_shown(answer, "tree", true)
   elseif word == "quit" and rest == "" then
     engine.quit()
     return true, true, "Das Spiel beendet sich."
@@ -1157,7 +1193,7 @@ local function channel_run(text)
   if handled then return ok, message, wait, data end
   local source = text
   local label = text:gsub("[^%w]+", "-"):gsub("^%-+", ""):gsub("%-+$", ""):sub(1, 40)
-  if label == "" then label = "abzug" end
+  if label == "" then label = "report" end
   if not text:match("^%s*%(") then source = string.format("(report %q)", text) end
   -- Was der Ausdruck mit print ausgibt, gehört zur Antwort.
   local lines = {}
@@ -1262,6 +1298,19 @@ local function channel_poll()
     channel_reply(id, true, "status", nil, json)
     return
   end
+  -- Kurzform tree: Der Editor fragt im Takt nach der laufenden Welt; ebenso ohne Zeile im Protokoll und ohne volle
+  -- Müllabfuhr (die Antwort ist kein Kompilat; der Schritt räumt in Stufen auf). Das Modul erst laden, wenn der Text
+  -- mit tree beginnt (sonst kostet jede Anfrage nichts mehr als vorher).
+  local tree_rest = text:sub(1, 4) == "tree" and require("running_tree")["tree-request"](text)
+  if tree_rest then
+    local done, answer = pcall(require("running_tree").answer, tree_rest)
+    channel_reply(id, done, done and answer or ("Fehler: " .. tostring(answer)), nil, json)
+    -- In der Pause läuft kein update, und mit ihm kein Schritt des Sammlers (scripting.f90); die Antwort hinterlässt
+    -- Müll. Ein begrenzter Schritt räumt ihn auf, danach steht der Sammler wieder.
+    collectgarbage("step", 256)
+    collectgarbage("stop")
+    return
+  end
   if channel.log then
     channel.log:write(string.format("%d\t%d\t%s\n", step_now(), channel.image, (text:gsub("\n", "\\n"))))
     channel.log:flush()
@@ -1282,9 +1331,12 @@ local function channel_poll()
 end
 
 -- Liefert, ob der Lauf lauscht. Lauscht unter dem Namen schon ein lebender Prozess, lauscht dieser nicht.
+-- name: ein Name (Verzeichnis W/control/<name>) oder, mit /, das Verzeichnis selbst (der Editor gibt so seinem Spiel
+-- den Ort vor; das Hauptprogramm hat den Wert geprüft).
 function engine_listen_start(name)
-  local directory = write_root .. "control/" .. name
-  -- Jede Stufe anlegen (wie mkdir -p): build/control/<name> oder W/control/<name>.
+  local directory = name:find("/", 1, true) and name or (write_root .. "control/" .. name)
+  name = directory:match("([^/]+)$")
+  -- Jede Stufe anlegen (wie mkdir -p): build/control/<name>, W/control/<name> oder das genannte Verzeichnis.
   local prefix = directory:sub(1, 1) == "/" and "" or nil
   for part in directory:gmatch("[^/]+") do
     prefix = prefix and (prefix .. "/" .. part) or part

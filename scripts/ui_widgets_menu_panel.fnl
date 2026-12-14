@@ -56,7 +56,7 @@
   :image-slot entsteht kein Bild."
   (let [element (if (= (length (or item.symbol "")) 0) CHECK-SYMBOL item.symbol)
         symbol? (or item.checked (> (length (or item.symbol "")) 0))]
-    (let [spalte [:box {:id (part-id prefix index :check) :style (item-style options)
+    (let [column [:box {:id (part-id prefix index :check) :style (item-style options)
                         ;; Ohne eigenen Innenabstand; der der Rolle (6 links/rechts) drückte die 16er-Marke sonst auf
                         ;; 6 Bildpunkte zusammen, und der Haken würde abgeschnitten.
                         :padding [0 0 0 0]
@@ -89,8 +89,8 @@
                       [:box {:id (part-id prefix index :mark-image) :color [1 1 1 1] :hidden (not item.image)
                              :width (metrics.get :icon-size) :height (metrics.get :icon-size)
                              :align-x :center :align-y :center :pointer {:ignore true}}]))
-      (when (or symbol? item.image-slot item.swatch) (table.insert spalte mark))
-      spalte)))
+      (when (or symbol? item.image-slot item.swatch) (table.insert column mark))
+      column)))
 
 (fn text-part [prefix index item part text extra]
   "Ein Textteil einer Zeile; gesperrte Einträge tragen den gesperrten Zustand der Rolle."

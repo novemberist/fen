@@ -4,7 +4,7 @@
 ;; Rückrufe, er ordnet sie nicht selbst um.
 ;;
 ;;   (local tree (require :ui_widgets_data_tree))
-;;   (tree.add-root :haupt root routes)
+;;   (tree.add-root :main root routes)
 ;;   (local baum (tree.create {:parent root :rect [20 20 320 300]
 ;;                             :nodes [{:id "a" :label "Szene" :depth 0 :expanded true}
 ;;                                     {:id "a1" :label "Hof" :depth 1}]
@@ -28,7 +28,7 @@
 (fn next-prefix []
   (let [state (store)]
     (set state.counter (+ state.counter 1))
-    (.. "baum-" state.counter)))
+    (.. "tree-" state.counter)))
 
 (fn user-call [record name a b c d]
   (when name
@@ -294,7 +294,7 @@
     (each [index node (ipairs record.nodes)]
       (when (= node.marked true) (tset record.marks index true)))
     (set record.model (build-model record.nodes record))
-    (let [view (data-view.create {:kind :baum :parent opts.parent :rect opts.rect
+    (let [view (data-view.create {:kind :tree :parent opts.parent :rect opts.rect
                                   :row-height opts.row-height :font opts.font :size opts.size
                                   :bar-width opts.bar-width :selection (or opts.selection :single)
                                   :selected (or opts.selected 0)

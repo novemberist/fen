@@ -61,7 +61,7 @@
     (when rect
       (let [opts (or options {})
             text (or opts.text "")
-            name (.. view.prefix ".bearbeiten")
+            name (.. view.prefix ".edit")
             ;; Ohne eigene Schrift der Zeilenansicht gilt die Textschrift des Themas. `view.font`
             ;; führt für die Zeilen die 0 der eingebauten Schrift; `view.font-given` sagt, ob der Aufrufer eine Schrift
             ;; angegeben hat, und wird deshalb unverändert weitergegeben: fehlt sie, nichts; `:font 0` bleibt 0.

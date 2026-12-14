@@ -38,7 +38,7 @@
 (fn next-prefix []
   (let [state (store)]
     (set state.counter (+ state.counter 1))
-    (.. "leiste-" state.counter)))
+    (.. "bar-" state.counter)))
 
 (fn unit-scale []
   (if (= (engine.ui-units) :dp) (engine.ui-scale) 1))

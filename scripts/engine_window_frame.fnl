@@ -56,4 +56,6 @@
  :toggle-maximize-window toggle-maximize-window
  :window-maximized? window-maximized?
  :window-minimized? window-minimized?
- :close-window c.engine_quit}
+ :close-window c.engine_quit
+ :set-window-close-asks (fn [on] (c.engine_set_window_close_asks (and on true)))
+ :window-close-requested? c.engine_window_close_requested}
