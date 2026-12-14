@@ -21,7 +21,7 @@ tools/check.sh
 | Thema | Inhalt | Kapitel |
 |---|---|---|
 | Editor | Projekte öffnen, Szene, Inspektor, Material- und Animationsgraph, Code-Editor, Spiel starten, Ladehinweis beim Kaltstart | [editor.md](docs/editor.md) |
-| Projekte ausliefern | Engine als Befehl `fen` installieren (`./build.sh install`), Projekte überall starten, ein Projekt mit `tools/package.sh` oder „Datei → Exportieren …“ als Ordner mit Starter packen | [projekte-ausliefern.md](docs/projekte-ausliefern.md) |
+| Projekte ausliefern | Engine als Befehl `fen` installieren (`./build.sh install`, künftig aus COPR und AUR samt Menüeintrag und Doppelklick auf `project.game`), Projekte überall starten, ein Projekt mit `fen package` oder „Datei → Exportieren …“ als Ordner mit Starter packen | [projekte-ausliefern.md](docs/projekte-ausliefern.md) |
 
 ## Lizenz
 
