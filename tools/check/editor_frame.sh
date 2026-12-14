@@ -13,7 +13,7 @@ export FEN_WRITE_DIR="$PWD/$dir/write"
 export XDG_DATA_HOME="$PWD/$dir/xdg"
 mkdir -p "$XDG_DATA_HOME/Trash/files" "$XDG_DATA_HOME/Trash/info"
 
-expect "editor_chooser: alle 13 Prüfungen bestanden" "$FEN_MAIN" --no-validation --editor \
+expect "editor_chooser: alle 14 Prüfungen bestanden" "$FEN_MAIN" --no-validation --editor \
     --script scripts/test_editor_chooser.fnl --size 1280 720 --frames 20000
 # Das neu angelegte Projekt startet als Spiel ohne Skriptfehler.
 output="$("$FEN_MAIN" --no-validation --game "$dir/new/demo" --frames 3 2>&1)" || true

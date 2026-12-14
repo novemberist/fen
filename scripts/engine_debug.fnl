@@ -167,8 +167,8 @@
  :free-camera? c.engine_free_camera_active
  ;; Grafikkarte, Treiber und Compiler für „Über den Editor“; nil, wenn unbekannt.
  :system-info (fn [kind]
-                "Angabe über das System für „Über den Editor“: kind :gpu (Grafikkarte), :driver (Fassung des Treibers, etwa „Mesa 26.2.7“), :driver-name, :compiler (compiler_version), :compiler-options (compiler_options, daraus das Profil); nil, wenn unbekannt."
-                (let [number (. {:gpu 1 :driver-name 2 :driver 3 :compiler 4 :compiler-options 5} kind)
+                "Angabe über das System für „Über den Editor“: kind :gpu (Grafikkarte), :driver (Fassung des Treibers, etwa „Mesa 26.2.7“), :driver-name, :compiler (compiler_version), :compiler-options (compiler_options, daraus das Profil), :version (Fassung der Engine, wie fen --version); nil, wenn unbekannt."
+                (let [number (. {:gpu 1 :driver-name 2 :driver 3 :compiler 4 :compiler-options 5 :version 6} kind)
                       value (and number (ffi.string (c.engine_system_info number)))]
                   (and value (not= value "") value)))
  ;; Ablauf des Programms.

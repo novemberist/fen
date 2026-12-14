@@ -9,6 +9,7 @@
 module process_control
     use, intrinsic :: iso_c_binding, only: c_associated, c_bool, c_char, c_f_pointer, c_funptr, c_int, c_int32_t, &
         c_int64_t, c_loc, c_intptr_t, c_long, c_null_char, c_null_funptr, c_null_ptr, c_ptr, c_short, c_size_t
+    use, intrinsic :: iso_fortran_env, only: error_unit, output_unit
     use :: sdl3_error, only: sdl_get_error
     use :: sdl3_process, only: PROP_CREATE_ARGS, PROP_CREATE_ENVIRONMENT, PROP_CREATE_STDIN, PROP_IO_DESCRIPTOR, PROP_PROCESS_PID, &
         PROP_CREATE_STDOUT, PROP_CREATE_STDERR_TO_STDOUT, sdl_process_output, sdl_set_boolean_property_id, &
@@ -36,7 +37,7 @@ module process_control
         process_read_output, &
         process_argument_vector, process_child_ended, process_default_child_signal, process_ignore_file_size_signal, &
         process_file_size_limited, &
-        process_signal_count
+        process_signal_count, process_replace
 
     ! Grenzen eines Starts. Mehr Argumente oder längere Zeilen sind ein Fehler, keine stille Kürzung; die Grenzen
     ! reichen für einen Programmpfad und eine Handvoll Schalter.
@@ -125,6 +126,23 @@ module process_control
             integer(c_long), intent(out) :: limits(2)
             integer(c_int) :: status
         end function c_getrlimit
+
+        ! int execv(const char *path, char *const argv[]): kehrt nur bei einem Fehler zurück.
+        function c_execv(path, argv) bind(C, name="execv") result(status)
+            import :: c_char, c_int, c_ptr
+            implicit none
+            character(kind=c_char), intent(in) :: path(*)
+            type(c_ptr), intent(in) :: argv(*)
+            integer(c_int) :: status
+        end function c_execv
+
+        ! char *strerror(int): die Ursache zu einer errno als Text.
+        function c_strerror(number) bind(C, name="strerror") result(text)
+            import :: c_int, c_ptr
+            implicit none
+            integer(c_int), value, intent(in) :: number
+            type(c_ptr) :: text
+        end function c_strerror
 
         ! sighandler_t signal(int, sighandler_t): SIG_DFL ist der Nullzeiger.
         function c_signal(number, handler) bind(C, name="signal") result(previous)
@@ -679,6 +697,31 @@ contains
         if (directory(len(directory):len(directory)) /= '/') directory = directory // '/'
         path = directory // name
     end subroutine process_own_program
+
+    ! Ersetzt den laufenden Prozess durch executable mit den Argumenten (eines je Zeile, ohne Shell); Umgebung,
+    ! Arbeitsverzeichnis und ignorierte Signale bleiben. Wie bei jedem Start über process_argument_vector fallen
+    ! Leerzeichen am Ende eines Arguments weg. Kehrt nur zurück, wenn das scheitert, mit der Ursache in error.
+    subroutine process_replace(executable, arguments, error)
+        character(len=*), intent(in) :: executable, arguments
+        character(len=:), allocatable, intent(out) :: error
+
+        character(kind=c_char), allocatable, target :: block(:, :)
+        type(c_ptr), allocatable :: argv(:)
+        integer(c_int), pointer :: errno_value
+        character(len=:), allocatable :: reason
+        integer :: number
+
+        if (.not. process_argument_vector(executable, arguments, block, argv, error)) return
+        flush (output_unit)
+        flush (error_unit)
+        if (c_execv(trim(executable) // c_null_char, argv) /= 0_c_int) continue
+        call c_f_pointer(c_errno_location(), errno_value)
+        ! Erst die Nummer festhalten: strerror selbst darf errno ändern.
+        number = int(errno_value)
+        call c_f_str_ptr(c_strerror(int(number, c_int)), reason)
+        error = 'Prozess: ' // trim(executable) // ' ließ sich nicht starten: ' // reason // ' (errno ' // &
+            number_text(number) // ').'
+    end subroutine process_replace
 
     ! Am Ende der Engine: ein laufendes Kind sofort beenden und das Objekt freigeben, damit kein Prozess zurückbleibt.
     ! Gibt nichts aus und meldet keinen Fehler; der Aufruf ist ohne Kind ohne Wirkung. Der Zustand wird vorher frisch

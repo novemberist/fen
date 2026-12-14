@@ -13,7 +13,20 @@
                  (k.check "kein Projekt offen" (not (and f f.scene f.scene.path))))
                (k.check "Knopf Neues Projekt" (> (k.find "Neues Projekt") 0))
                (k.check "Knopf Öffnen" (> (k.find "\"Öffnen\"") 0))
-               (k.check "Bereich Szene leer" (> (k.find "\"Kein Projekt geöffnet.\"") 0))))
+               (k.check "Bereich Szene leer" (> (k.find "\"Kein Projekt geöffnet.\"") 0))
+               ;; „Über den Editor“: Fassung aus fpm.toml wie fen --version, in einer Installation mit build/version;
+               ;; Gegenprobe ohne build/version und ohne Git nur die Fassung.
+               (let [about (require :editor_about)
+                     wanted (with-open [file (assert (io.open "fpm.toml" "rb"))]
+                              (: (file:read "*a") :match "\nversion = \"([^\"]+)\""))
+                     root "build/check/editor_frame/about"]
+                 (os.execute (.. "mkdir -p " root "/plain " root "/build"))
+                 (with-open [file (assert (io.open (.. root "/build/version") "wb"))]
+                   (file:write "Commit 0123456789ab, Profil dist\n"))
+                 (k.check "Über: Fassung wie fen --version"
+                          (and wanted
+                               (= (about.version-text root) (.. wanted " (Commit 0123456789ab, Profil dist)"))
+                               (= (about.version-text (.. root "/plain")) wanted))))))
     (k.command "file.new-project")
     (k.idle 2)
     (k.input "key ctrl+a")

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gruppe: Paket eines Projekts (tools/package.sh mit dem Programm des Prüflaufs): Crystal Hunt packt, startet aus / mit Bild gleich dem aus dem Projekt, ein Projekt außerhalb des Repos schreibt schreibgeschützt nur in den Benutzerordner, Courier City startet gepackt; Gegenproben ohne Asset, ohne scenes/, ohne FEN_ROOT, ohne FEN_WRITE_DIR, über fremden Ordner; Selbsttest des Packers
+# Gruppe: Paket eines Projekts (tools/package.sh mit dem Programm des Prüflaufs): Crystal Hunt packt, startet aus / mit Bild gleich dem aus dem Projekt, ein Projekt außerhalb des Repos schreibt schreibgeschützt nur in den Benutzerordner, Courier City packt über fen package und startet gepackt, Lizenz von fortran-sdl3 im Paket; Gegenproben ohne Asset, ohne scenes/, ohne FEN_ROOT, ohne FEN_WRITE_DIR, über fremden Ordner; Selbsttest des Packers
 # Area: tools
 source tools/check/lib.sh
 export SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy FEN_UNATTENDED=1
@@ -49,6 +49,19 @@ assert set(listed) == files, set(listed) ^ files
 for name, digest in listed.items():
     assert hashlib.sha256((root / name).read_bytes()).hexdigest() == digest, name
 check_sizes(root, 'crystal_hunt', skip=('Programm',))
+PYTHON
+# Die Lizenz der statisch gebundenen fortran-sdl3 steht wörtlich in LICENSE.md und damit unter licenses/ des Pakets.
+# Gegenprobe: dieselbe Prüfung mit einem veränderten Text der Bindung (ein Wort anders) scheitert.
+python3 - "$pkg" <<'PYTHON' || fail "Lizenz von fortran-sdl3"
+import sys
+from pathlib import Path
+def carried(text):
+    """Ob der Lizenztext der Bindung in LICENSE.md und im Paket steht."""
+    return text in Path('LICENSE.md').read_text() and text in (Path(sys.argv[1]) / 'licenses/LICENSE.md').read_text()
+text = next(Path('build/dependencies/fortran-sdl3').glob('LICEN[CS]E*')).read_text().strip()
+assert carried(text), 'Text der Bindung fehlt in LICENSE.md oder im Paket'
+changed = text.replace('Permission to use', 'Permission to sell', 1)
+assert changed != text and not carried(changed), 'Gegenprobe: veränderter Text gilt als vorhanden'
 PYTHON
 
 # Start aus / ohne den Checkout; Bild gleich dem aus dem Projekt (gleiche Schritte), im Paket entsteht nichts.
@@ -114,9 +127,11 @@ run "$dir/no_write_dir.log" env FEN_ROOT="$probe" "$probe/probe_writes" --releas
     --no-validation --frames 6 || fail "Gegenprobe ohne FEN_WRITE_DIR startet nicht"
 [ -n "$(foreign "$probe")" ] || fail "Gegenprobe: ohne FEN_WRITE_DIR entstand im Paket nichts"
 
-# Courier City (Nachladen der Welt, Klang) packt und startet gepackt.
+# Courier City (Nachladen der Welt, Klang) packt über fen package (Packer des Checkouts, eigenes Programm) und startet
+# gepackt.
 city="$dir/courier_city"
-expect "Paket: $city " tools/package.sh examples/courier_city "$city" --program "$FEN_MAIN"
+expect "Paket: $city " "$FEN_MAIN" package examples/courier_city "$city"
+cmp -s "$city/courier_city" "$FEN_MAIN" || fail "fen package nimmt nicht das eigene Programm"
 run "$dir/city.log" "$city/start.sh" --no-validation --frames 60 || fail "Courier City startet gepackt nicht"
 grep -q "main: 60 Frames gezeichnet" "$dir/city.log" || fail "Courier City: keine 60 Bilder"
 clean "$dir/city.log"

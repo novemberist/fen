@@ -55,6 +55,15 @@ install_engine() {
         esac
     done
     profile_flag_of "$profile" > /dev/null || { echo "Unbekanntes PROFILE: $profile" >&2; exit 2; }
+    # Eine Datei COMMIT in der Wurzel (Quellarchiv ohne .git) nennt den Commit allein; Git wird dann nicht gefragt, sonst
+    # nähme es ein umgebendes fremdes Repo (Paketbau in einem anderen Klon) und meldete -dirty. Vor dem Bau geprüft.
+    commit=
+    if [ -e COMMIT ]; then
+        commit="$(head -n 1 COMMIT)"
+        [[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] \
+            || { echo "build.sh install: COMMIT nennt keinen Commit (7 bis 40 Zeichen 0-9a-f)" >&2; exit 2; }
+        commit="${commit:0:12}"
+    fi
     if [ -z "$program" ]; then
         PROFILE="$profile" ./build.sh
         program="$(PROFILE="$profile" FPM_COMMAND=run ./build.sh fen --runner echo | tail -1)"
@@ -83,12 +92,14 @@ install_engine() {
     # Während des Kopierens baut niemand in diesem Verzeichnis.
     exec 8> build/.lock
     flock 8
-    commit="$(git rev-parse --short=12 HEAD 2> /dev/null || echo none)"
-    # Schmutzig: geänderte verfolgte Dateien oder nicht verfolgte unter dem, was die Installation kopiert.
-    if [ -n "$(git status --porcelain --untracked-files=no 2> /dev/null)" ] \
-        || [ -n "$(git status --porcelain --untracked-files=all -- scripts assets examples docs tools README.md \
-                   LICENSE.md 2> /dev/null)" ]; then
-        commit="$commit-dirty"
+    if [ -z "$commit" ]; then
+        commit="$(git rev-parse --short=12 HEAD 2> /dev/null || echo none)"
+        # Schmutzig: geänderte verfolgte Dateien oder nicht verfolgte unter dem, was die Installation kopiert.
+        if [ -n "$(git status --porcelain --untracked-files=no 2> /dev/null)" ] \
+            || [ -n "$(git status --porcelain --untracked-files=all -- scripts assets examples docs tools README.md \
+                       LICENSE.md 2> /dev/null)" ]; then
+            commit="$commit-dirty"
+        fi
     fi
     name="$(date +%Y%m%d-%H%M%S)-$commit"
     [ ! -e "$prefix/versions/$name" ] || name="$name-$$"
@@ -379,6 +390,20 @@ translate_fennel_scripts() {
     done
     mv -f "$manifest_new" "$manifest"
 }
+
+# Die Fassung steht nur in fpm.toml (version); src/core/build_version.f90 (nicht eingecheckt) macht sie zur Konstante
+# FEN_VERSION für das Hauptprogramm, geschrieben nur bei geändertem Inhalt.
+fen_version="$(sed -n 's/^version *= *"\([^"]*\)".*$/\1/p' fpm.toml | head -n 1)"
+[[ "$fen_version" =~ ^[0-9A-Za-z.+-]+$ ]] || { echo "build.sh: keine Zeile version = \"…\" in fpm.toml" >&2; exit 1; }
+fen_version_text="! Erzeugt von build.sh aus version in fpm.toml; nicht von Hand ändern.
+module build_version
+    implicit none
+    private
+    character(len=*), parameter, public :: FEN_VERSION = \"$fen_version\"
+end module build_version"
+if [ "$(cat src/core/build_version.f90 2> /dev/null)" != "$fen_version_text" ]; then
+    printf '%s\n' "$fen_version_text" > src/core/build_version.f90
+fi
 
 # Die Skript-API aus ihrer Beschreibung erzeugen (src/script/script_api.f90, scripts/engine_c.lua; beide nicht
 # eingecheckt). Steht ein Name zweimal in api/script_api.txt, endet der Bau hier mit der Zeilennummer.

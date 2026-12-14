@@ -14,6 +14,8 @@ ln -s ~/.local/opt/fen/bin/fen ~/.local/bin/fen
 fen ~/Spiele/meinspiel                  # startet das Projekt (wie --game ~/Spiele/meinspiel)
 fen --editor                            # Editor mit Projektwahl; fen --editor <projekt> öffnet eines
 fen ~/Spiele/meinspiel --editor         # dasselbe wie fen --editor ~/Spiele/meinspiel
+fen ~/Spiele/meinspiel/project.game     # die Projektdatei steht für ihren Ordner, auch nach --editor
+fen package ~/Spiele/meinspiel          # packt das Projekt mit dem Packer der Installation (siehe unten)
 fen --version                           # fen 0.1.0 (Commit <sha>, Profil dist)
 ```
 
@@ -28,11 +30,14 @@ fen --version                           # fen 0.1.0 (Commit <sha>, Profil dist)
   kommen ohne Prüfskripte, `build/` und `dist/`; dazu der Packer unter `tools/` (siehe unten).
 - `fen` läuft wie `./run.sh` im Entwicklungsmodus; `--release` wie gewohnt. Pfade
   der Kommandozeile gelten im Verzeichnis, in dem man `fen` aufruft.
-- Die Installation wird nie beschrieben. Ein Projekt schreibt in sein eigenes `build/` (Spielstände unter
-  `build/saves/`, Fotos unter `build/screenshots/`); der Editor ohne Projekt schreibt nach
-  `~/.local/share/fen/userdata/<Name>/`, übersetzte Skripte liegen unter `~/.cache/fen/`.
+- Die Installation wird nie beschrieben, auch wenn sie beschreibbar ist (etwa für root). Ein Projekt schreibt in sein
+  eigenes `build/` (Spielstände unter `build/saves/`, Fotos unter `build/screenshots/`); der Editor ohne Projekt und
+  die Beispiele der Installation schreiben nach `~/.local/share/fen/userdata/<Name>/`, übersetzte Skripte liegen unter
+  `~/.cache/fen/`.
 - `fen --version` nennt in einer Installation Commit und Profil; `-dirty` hinter dem Commit heißt, dass der Checkout
-  beim Installieren nicht committete Änderungen hatte. Im Checkout nennt es nur die Fassung.
+  beim Installieren nicht committete Änderungen hatte. Im Checkout nennt es nur die Fassung. Ein Quellbaum ohne Git
+  (etwa ein entpacktes Archiv) nennt den Commit in einer Datei `COMMIT` an seiner Wurzel; `build.sh install` nimmt
+  dann nur sie.
 
 Godot liefert ebenso eine Programmdatei, die Projekte per Pfad öffnet (`godot --path`, `godot -e`); Unity und Unreal
 halten Editor-Fassungen nebeneinander über Hub und Launcher. Fen hält Fassungen nebeneinander, eine davon aktiv.
@@ -40,18 +45,24 @@ halten Editor-Fassungen nebeneinander über Hub und Launcher. Fen hält Fassunge
 ## Ein Paket bauen
 
 ```bash
-tools/package.sh ~/Spiele/meinspiel                 # packt nach ~/Spiele/meinspiel/dist/meinspiel
+fen package ~/Spiele/meinspiel                      # packt nach ~/Spiele/meinspiel/dist/meinspiel
 tools/package.sh examples/crystal_hunt build/pakete/crystal_hunt
 build/pakete/crystal_hunt/start.sh                  # startet das Paket, aus jedem Verzeichnis
 ```
+
+`fen package <projekt> [ziel]` ruft den Packer der Engine, aus der `fen` stammt, mit genau diesem Programm (wie
+`--program`); weitere Argumente gehen an den Packer. Im Checkout ist das `tools/package.sh` mit dem gerade gebauten
+Programm (`./run.sh -- package <projekt>`), in einer Installation ihr Packer. Ein Projektordner, der `package` heißt,
+startet als `fen ./package`.
 
 Im Editor dasselbe über **Datei → Exportieren …**, mit Fortschritt und Abbruch ([Der Editor](editor.md)).
 
 - Im Checkout baut `tools/package.sh` das Programm im Profil `dist` (generisch für x86-64-v2, wie die Installation);
   `--program <datei>` nimmt ein schon gebautes Programm samt den übersetzten Skripten und Shadern des Checkouts.
-- In einer Installation liegt der Packer unter `~/.local/opt/fen/current/tools/package.sh`. Er baut dort nichts, nimmt
-  das Programm der Installation (deren Profil, `fen --version`) und schreibt nichts in sie. Übersetzt werden nur die
-  Skripte des Projekts; dafür braucht der Rechner `lua` und `luajit` wie beim Bauen der Engine.
+- In einer Installation liegt der Packer unter `~/.local/opt/fen/current/tools/package.sh` (`fen package` ruft ihn).
+  Er baut dort nichts, nimmt das Programm der Installation (deren Profil, `fen --version`) und schreibt nichts in sie.
+  Übersetzt werden nur die Skripte des Projekts; dafür braucht der Rechner `lua` und `luajit` wie beim Bauen der
+  Engine.
 - Der Name des Projektordners ist zugleich Name des Pakets und des Programms: Buchstaben, Ziffern, `_` und `-`, nicht
   `assets`, `build`, `licenses` oder `project`.
 - Ziel: das zweite Argument, sonst `export-path` aus `project.game` (relativ zum Projekt), sonst `<projekt>/dist/<Name>`
@@ -82,7 +93,7 @@ entsteht beim Packen.
 | `assets/` | Assets der Engine ohne die des Editors |
 | `project/<Name>/` | `project.game`, `assets/`, `scenes/`, `prefabs/`, `materials/`, die unter `scenes =` genannten Ordner, `*.md`, `LICENSE*` und `COPYING*` der Projektwurzel (etwa `SOURCES.md`) |
 | `build/project/<Name>/` | die übersetzten Skripte des Projekts |
-| `licenses/` | Lizenz der Engine (`LICENSE.md`) und jede Lizenzdatei unter `assets/` der Engine (Schriften, Tabellen) |
+| `licenses/` | Lizenz der Engine samt der eingebauten SDL3-Bindung (`LICENSE.md`) und jede Lizenzdatei unter `assets/` der Engine (Schriften, Tabellen) |
 
 Die Fennel-Quellen des Projekts kommen nicht mit; das Paket startet mit `--release` und lädt die vorab übersetzten
 Skripte. Prüfskripte unter `scripts/` (`test*`, `bench_*`, `play_*`) bleiben draußen, außer sie sind Verhalten. Was
@@ -90,9 +101,9 @@ das Projekt aus `assets/` der Engine nimmt, ist im Paket da; was es aus anderen 
 fehlt. Ein Lauf des Pakets mit `--frames 60` zeigt mit `0 Ersatz` in der Ausgabe, dass alle Modelle und Texturen da
 sind.
 
-Fen steht unter der MIT-Lizenz; sie und die Lizenzen der mitgelieferten Schriften liegen jedem Paket unter
-`licenses/` bei. Herkunft und Lizenz eigener Assets nennt das Projekt in einer `*.md`, `LICENSE*` oder `COPYING*` an
-seiner Wurzel.
+Fen steht unter der MIT-Lizenz; sie, die Lizenz der eingebauten SDL3-Bindung `fortran-sdl3` (ISC, in
+`LICENSE.md`) und die Lizenzen der mitgelieferten Schriften liegen jedem Paket unter `licenses/` bei. Herkunft und
+Lizenz eigener Assets nennt das Projekt in einer `*.md`, `LICENSE*` oder `COPYING*` an seiner Wurzel.
 
 ### Bibliotheken auf dem Zielrechner
 

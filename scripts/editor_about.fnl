@@ -7,10 +7,11 @@
 ;; Fehlerberichte), dort dazu „Abgefragt: <Datum Zeit>“. Forum, Community und Spenden gibt es nicht.
 ;;
 ;; Woher die Angaben kommen (kein eigener C-Code, nichts geschätzt; fehlt ein Wert, steht „unbekannt“):
-;;   Version        Eine gepflegte Versionsnummer hat die Engine nicht (fpm.toml 0.1.0 ist ein Platzhalter); die Zeile
-;;                  zeigt deshalb den Stand: Commit und Zweig aus dem Git-Verzeichnis im Projektverzeichnis der Engine
-;;                  (`.git`, auch `gitdir:` einer Arbeitskopie), gelesen wie `git rev-parse`: HEAD, `commondir`, Verweis,
-;;                  `packed-refs`. Ein Paket ohne Git hat keinen Stand.
+;;   Version        die Fassung der Engine (engine.system-info :version, version in fpm.toml) wie `fen --version`: in
+;;                  einer Installation dahinter Commit und Profil aus `build/version` (build.sh install), sonst der
+;;                  Stand aus dem Git-Verzeichnis im Projektverzeichnis der Engine (`.git`, auch `gitdir:` einer
+;;                  Arbeitskopie), gelesen wie `git rev-parse`: HEAD, `commondir`, Verweis, `packed-refs`. Ein Paket
+;;                  ohne beides zeigt nur die Fassung.
 ;;   Grafikkarte,   was SDL beim Öffnen des Geräts meldet (engine.system-info :gpu und :driver; dieselben Felder wie
 ;;   Treiber        `vulkaninfo` deviceName und driverInfo, die proof liest).
 ;;   Compiler       compiler_version() der Fortran-Laufzeit (engine.system-info :compiler), als „gfortran 16.2.1“.
@@ -121,11 +122,18 @@
         "debug")))
 
 (fn version-text [root]
-  "Die Engine hat keine gepflegte Versionsnummer (fpm.toml 0.1.0 ist ein Platzhalter); die Zeile zeigt den Stand."
-  (let [(hash branch) (revision root)]
-    (if (and hash branch) (t :app.about.revision {:commit hash :branch branch})
-        hash (t :app.about.detached {:commit hash})
-        nil)))
+  "Fassung wie fen --version, dahinter in Klammern build/version (Installation) oder der Stand aus Git; root wie bei
+  revision."
+  (let [base (or root (engine-root))
+        number (engine.system-info :version)
+        installed (first-line (read-file (.. base "/build/version")))
+        (hash branch) (revision base)
+        detail (if installed installed
+                   (and hash branch) (t :app.about.revision {:commit hash :branch branch})
+                   hash (t :app.about.detached {:commit hash})
+                   nil)]
+    (if (and number detail) (.. number " (" detail ")")
+        (or number detail))))
 
 (fn entries []
   "Die Angaben als Liste {:label :value}; ein fehlender Wert heißt „unbekannt“."
@@ -220,5 +228,6 @@
               (copy)
               (message (frame-state) (t :app.about.copied)))))))
 
-{: open : close : open? : copy : report-text : entries : revision : operating-system : profile : install-callbacks
+{: open : close : open? : copy : report-text : entries : revision : version-text : operating-system : profile
+ : install-callbacks
  : store}

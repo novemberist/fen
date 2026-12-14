@@ -708,7 +708,7 @@ contains
         character(len=:), allocatable, intent(out) :: message
 
         character(len=:), allocatable :: base, name, cache_base
-        logical :: checkout, unattended
+        logical :: checkout, installed, unattended
 
         message = ""
         write_root = ""
@@ -720,8 +720,13 @@ contains
             call refuse_quotes()
             return
         end if
-        ! Checkout oder Installation: eine Installation ist für ihre Nutzer schreibgeschützt (W_OK = 2).
-        checkout = c_access(engine_root_path // "/build" // c_null_char, 2_c_int) == 0
+        ! Checkout oder Installation: Eine Installation (build.sh install) hat build/version und kein build.sh, wie
+        ! installed() im Packer; auch beschreibbar (root, eigene Installation) wird sie nicht beschrieben. Sonst gilt
+        ! eine Wurzel ohne Schreibrecht auf build/ (W_OK = 2) als schreibgeschützt.
+        inquire (file=engine_root_path // "/build/version", exist=installed)
+        inquire (file=engine_root_path // "/build.sh", exist=checkout)
+        installed = installed .and. .not. checkout
+        checkout = .not. installed .and. c_access(engine_root_path // "/build" // c_null_char, 2_c_int) == 0
         unattended = switch_on("FEN_UNATTENDED")
         if (.not. checkout) then
             cache_base = absolute_environment("XDG_CACHE_HOME")

@@ -39,7 +39,9 @@ program fen
     use :: redraw, only: redraw_count_drawn, redraw_set_active, redraw_take
     use :: api_input, only: control_dev_keys_take, control_motion_waiting, rumble_hold
     use :: api_view, only: api_paused
-    use :: process_control, only: PROCESS_RUNNING, process_default_child_signal, process_ignore_file_size_signal
+    use :: process_control, only: PROCESS_RUNNING, process_default_child_signal, process_ignore_file_size_signal, &
+        process_own_program, process_replace
+    use :: build_version, only: FEN_VERSION
     use :: job_control, only: JOB_ASSET_EXPORT, job_await, job_exit_code, job_forget, job_pid, job_start, job_state
     use :: scratch_files, only: stream_close_checked
     implicit none
@@ -81,7 +83,6 @@ program fen
     integer(int64), parameter :: EVENT_WAIT_LEAST_NS = 1500000_int64
     integer(int64), parameter :: AUDIO_SLICE_NS = 15000000_int64
     real(c_float), parameter :: VIEWER_EYE(3) = [1.6_c_float, 1.1_c_float, 2.4_c_float]
-    character(len=*), parameter :: VERSION = "0.1.0"
 
     ! Die Optionen des Hauptprogramms. Eine Zeile, die mit „--“ beginnt, nennt eine Option, ihre Werte und nach
     ! wenigstens zwei Leerzeichen die Beschreibung (die Zeile „verzeichnis“ den Wert ohne Option); Zeilen, die mit
@@ -164,7 +165,8 @@ program fen
         "                      --script gelten dann relativ dazu; fehlt das Skript dort,", &
         "                      gilt das unter scripts/ der Engine", &
         "verzeichnis           ohne Option davor: wie --game verzeichnis (fen <projekt>); mit --editor öffnet der", &
-        "                      Editor dieses Projekt (fen <projekt> --editor wie fen --editor <projekt>)", &
+        "                      Editor dieses Projekt (fen <projekt> --editor wie fen --editor <projekt>). Statt des", &
+        "                      Verzeichnisses darf hier und bei --editor seine Datei project.game stehen", &
         "--editor [verzeichnis]  startet den Editor; mit Verzeichnis (mit project.game) öffnet er dieses Projekt, ohne", &
         "                      die Projektwahl. Fenster 1280 × 720 mit eigener Leiste, Zeichnen nur bei Änderung,", &
         "                      Entwicklertasten nur mit Strg+Umschalt; --script nimmt ein Drehbuch statt des Editors", &
@@ -1671,6 +1673,10 @@ contains
         integer :: name_start, name_end, status
         logical :: script_in_game, script_in_engine, script_from_engine, bake_script, resolution_given
 
+        if (command_argument_count() > 0) then
+            call get_command_argument(1, argument)
+            if (argument == "package") call run_packer()
+        end if
         resolution_given = .false.
         script_from_engine = .false.
         bake_script = .false.
@@ -1954,6 +1960,10 @@ contains
             end select
             argument_index = argument_index + 1
         end do
+        ! Die Projektdatei steht für ihr Verzeichnis (fen <…/project.game>, fen --editor <…/project.game>): eine Stelle
+        ! für Kommandozeile, Starter und Dateimanager. Andere Dateien scheitern wie bisher als Verzeichnis ohne Projekt.
+        if (positional_project) game_directory = project_folder_of(game_directory)
+        if (workspace_option == "--editor") workspace_argument = project_folder_of(workspace_argument)
         ! fen <projekt> --editor öffnet das Projekt im Editor wie fen --editor <projekt> (godot -e <pfad>).
         if (editor_mode .and. positional_project .and. len(workspace_argument) == 0) then
             workspace_argument = game_directory
@@ -2108,11 +2118,81 @@ contains
         end if
     end subroutine read_arguments
 
+    ! Ein Pfad, der auf die Projektdatei (project.game, kein Verzeichnis) zeigt, steht für deren Verzeichnis; jeder
+    ! andere Pfad bleibt, wie er ist.
+    function project_folder_of(path) result(folder)
+        character(len=*), intent(in) :: path
+        character(len=:), allocatable :: folder
+
+        integer :: slash
+        logical :: directory
+
+        folder = path
+        slash = index(path, "/", back=.true.)
+        if (path(slash + 1:) /= PROJECT_FILE) return
+        inquire (file=path // "/.", exist=directory)
+        if (directory) return
+        if (slash == 0) then
+            folder = "."
+        else if (slash == 1) then
+            folder = "/"
+        else
+            folder = path(:slash - 1)
+        end if
+    end function project_folder_of
+
+    ! fen package <projekt> [ziel] [Packer-Argumente]: ersetzt sich durch den Packer der Engine-Wurzel (FEN_ROOT, sonst
+    ! das Arbeitsverzeichnis wie im Checkout) und gibt ihm dieses Programm als --program; die Pfade gelten im
+    ! Arbeitsverzeichnis des Aufrufs. Kehrt nicht zurück.
+    subroutine run_packer()
+        character(len=:), allocatable :: root, packer, program, arguments, error
+        character(len=4096) :: argument
+        integer :: i, length, status
+        logical :: found
+
+        call get_environment_variable("FEN_ROOT", length=length, status=status)
+        if (status == 0 .and. length > 0) then
+            allocate (character(len=length) :: root)
+            call get_environment_variable("FEN_ROOT", root)
+        else
+            root = "."
+        end if
+        packer = root // "/tools/package.sh"
+        inquire (file=packer, exist=found)
+        if (.not. found) then
+            print '(3a)', "fen package: ", packer, " fehlt (packen geht im Checkout und in einer Installation)"
+            error stop 2
+        end if
+        call process_own_program(program, error)
+        if (len(program) == 0) then
+            print '(2a)', "fen package: ", error
+            error stop 2
+        end if
+        arguments = "--program" // achar(10) // program
+        do i = 2, command_argument_count()
+            call get_command_argument(i, argument, length, status)
+            ! Verschachtelt: Bei einem zu langen Argument ist length größer als der Puffer.
+            if (status == 0) then
+                if (index(argument(:length), achar(10)) > 0) status = 1
+            end if
+            if (status /= 0) then
+                print '(a, i0, a)', "fen package: Argument ", i, " ist zu lang oder enthält einen Zeilenumbruch"
+                error stop 2
+            end if
+            arguments = arguments // achar(10) // argument(:length)
+        end do
+        call process_replace(packer, arguments, error)
+        print '(2a)', "fen package: ", error
+        error stop 2
+    end subroutine run_packer
+
     ! --help: die Tabelle der Optionen, dazu, was sich im Entwicklungsmodus mit Tasten tun lässt.
     subroutine print_help()
         integer :: i
 
         print '(a)', "Aufruf: ./run.sh [-- Optionen]   oder   fen [Optionen] [projekt]"
+        print '(a)', "        fen package projekt [ziel] [--program datei]"
+        print '(a)', "          packt ein Projekt (tools/package.sh der Engine-Wurzel); ein Projektordner package: fen ./package"
         do i = 1, size(HELP)
             print '(2a)', "  ", trim(HELP(i))
         end do
@@ -2134,7 +2214,7 @@ contains
 
         call get_environment_variable("FEN_ROOT", length=length, status=status)
         if (status /= 0 .or. length == 0) then
-            print '(a)', "fen " // VERSION
+            print '(a)', "fen " // FEN_VERSION
             return
         end if
         allocate(character(len=length) :: root)
@@ -2146,9 +2226,9 @@ contains
             close (unit)
         end if
         if (len_trim(line) == 0) then
-            print '(a)', "fen " // VERSION
+            print '(a)', "fen " // FEN_VERSION
         else
-            print '(a)', "fen " // VERSION // " (" // trim(line) // ")"
+            print '(a)', "fen " // FEN_VERSION // " (" // trim(line) // ")"
         end if
     end subroutine print_version
 

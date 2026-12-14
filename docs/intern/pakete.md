@@ -1,6 +1,7 @@
 # Pakete und Installation
 
-Einzelheiten für die Arbeit an Packer, Starter und Installation (`tools/package*`, `build.sh install`, `--version`;
+Einzelheiten für die Arbeit an Packer, Starter und Installation (`tools/package*`, `build.sh install`, `--version`,
+`fen package`;
 Wegweiser: `CLAUDE.md`). Vor der Arbeit an diesem Gebiet ganz lesen. Für Nutzer: `docs/projekte-ausliefern.md`; der
 Export im Editor: `docs/editor.md`.
 
@@ -15,7 +16,13 @@ Export im Editor: `docs/editor.md`.
   Schritt 1. `src/core/project.f90` kennt die Schlüssel, deutet sie nicht.
 - Ohne `--program` baut `dist_program` im Profil `dist` (generisch); so exportiert der Editor. In einer Installation
   (`installed`: `build/version` da, `build.sh` nicht) baut nichts: Vorgabe ist deren `fen`, Skripte und Shader aus
-  ihrem `build/`; geschrieben wird nur neben dem Ziel. Fennel kommt dort aus `vendor/` (`LUA_PATH` in
+  ihrem `build/`; geschrieben wird nur neben dem Ziel. `fen package <projekt> [ziel] [Argumente]` (`run_packer` in
+  `app/main.f90`, vor allen Optionen) ersetzt sich per `execv` (`process_replace`) durch `<FEN_ROOT>/tools/package.sh`,
+  ohne `FEN_ROOT` `./tools/package.sh` (Checkout), mit `--program <eigenes Programm>` (`process_own_program`) vor den
+  Argumenten; ein Paket ohne `tools/` meldet „tools/package.sh fehlt“, ein gescheitertes `execv` die Ursache aus
+  `strerror`. Leerzeichen am Ende eines Arguments fallen weg (`process_argument_vector`). Ein Projektordner namens
+  `package` startet als `fen ./package`. Im Programm statt im Starter `bin/fen`, damit
+  Checkout und jeder künftige Starter denselben Weg haben. Fennel kommt dort aus `vendor/` (`LUA_PATH` in
   `compile_project`). Mit `--program` nimmt
   der Packer das Programm und die vorhandenen `build/scripts`, `build/shaders`; so arbeiten die Gruppe `package` und
   das Drehbuch `test_editor_export`. Der Editor-Export (`scripts/editor_export*.fnl`) steht in `docs/editor.md`.
@@ -37,8 +44,11 @@ Export im Editor: `docs/editor.md`.
 - `package_items` ist die einzige Kopierliste: Programm, `build/scripts/*.lua` ohne `script_allowed` (Prüfskripte,
   Spielwiesen, Messungen, `*_probe`, `EXCLUDED_SCRIPTS`), alle `.spv`, `assets/` der Engine ohne `EXCLUDED_ASSETS`
   (`editor`), `project.game`, `assets/` und `scene_directories` des Projekts (`scenes`, `prefabs`, Ordner aus
-  `scenes =`, `materials`), `*.md`, `LICENSE*` und `COPYING*` der Projektwurzel, `licenses()` (`LICENSE.md` und jede `*LICENSE*` unter
-  `assets/`). Wer etwas Neues ins Paket bringt, erweitert diese Liste, keinen zweiten Weg.
+  `scenes =`, `materials`), `*.md`, `LICENSE*` und `COPYING*` der Projektwurzel, `licenses()` (`LICENSE.md` und jede
+  `*LICENSE*` unter `assets/`). Die Lizenz der statisch gebundenen `fortran-sdl3` (ISC) steht wörtlich am Ende von
+  `LICENSE.md` und kommt so in jedes Paket und jede Installation; bei einem neuen `rev` in `fpm.toml` den Text mit
+  `build/dependencies/fortran-sdl3/LICENCE` abgleichen (Gruppe `package` prüft das). Wer etwas Neues ins Paket bringt,
+  erweitert diese Liste, keinen zweiten Weg.
 - `compile_project` übersetzt die Projektquellen wie `build.sh` die der Engine (erlaubte Globale, Makropfade, Probe mit
   `luajit -bl`) nach `build/project/<Name>/`, dazu `scripts/_project_behaviors.lua` (Dateiliste für
   `release-files` in `scripts/behavior_files.fnl`). Die Suche (`project_sources`, `EXCLUDED_PROJECT_DIRS`) ist dieselbe
@@ -90,11 +100,21 @@ die letzten fünf Zeilen in der Fehlerzeile. Der Editor-Export deutet diese Zeil
   Ordner mit `build/version`) und `own_stage` (`.<Fassung>.<PID>`). Liegt dort anderes, bricht `install` vor dem
   Bauen ab und löscht nichts. `-dirty`: geänderte verfolgte Dateien oder nicht verfolgte unter dem, was kopiert wird.
 - `build/version` hält `Commit <sha>, Profil <profil>`. `fen --version` (`print_version` in `app/main.f90`) liest es
-  über `FEN_ROOT`, weil es vor `enter_roots` läuft; ohne Datei oder Variable nur `fen 0.1.0`.
+  über `FEN_ROOT`, weil es vor `enter_roots` läuft; ohne Datei oder Variable nur `fen 0.1.0`. Die Fassung steht nur in
+  `version` von `fpm.toml`; `build.sh` schreibt daraus `src/core/build_version.f90` (Konstante `FEN_VERSION`, nicht
+  eingecheckt, nur bei geändertem Inhalt). Prüfungen lesen die erwartete Fassung ebenso aus `fpm.toml`. „Über den
+  Editor“ zeigt sie über `engine.system-info :version` (Art 6 von `system_info`), dahinter `build/version` oder den
+  Git-Stand (`version-text` in `scripts/editor_about.fnl`, Probe im Drehbuch `test_editor_chooser`).
+- Commit: Liegt `COMMIT` in der Wurzel (Quellarchiv ohne `.git`), nimmt `install_engine` nur dessen erste Zeile (7 bis
+  40 Zeichen `0-9a-f`, gekürzt auf 12, nie `-dirty`; geprüft vor dem Bau) und fragt Git nicht; sonst `git rev-parse`
+  und `git status`.
 - `fen <projekt>`: ein Argument ohne `-` davor gilt wie `--game`, solange kein Projekt genannt ist (`read_arguments`);
   ein zweites ist eine unbekannte Option. `fen <projekt> --editor` öffnet es im Editor wie `--editor <projekt>`
-  (`positional_project`).
-- Eine Installation ist für `choose_write_root` schreibgeschützt (kein `W_OK` auf `build/`): Projekt außerhalb schreibt
+  (`positional_project`). Dort und hinter `--editor` steht ein Pfad auf `project.game` (Datei, kein Ordner) für seinen
+  Ordner (`project_folder_of`, eine Stelle für Kommandozeile, Starter und Dateimanager); andere Dateien scheitern als
+  Ordner ohne Projektdatei. `--game` und `--open` nehmen nur Ordner. Das erste Argument `package` ist der Unterbefehl.
+- Installation für `choose_write_root`: `build/version` und kein `build.sh` (wie `installed()` im Packer), auch wenn
+  sie beschreibbar ist (root); sonst eine Wurzel ohne `W_OK` auf `build/`. Projekt außerhalb schreibt
   nach `<projekt>/build`, sonst `~/.local/share/fen/userdata/<Name>`; Fennel-Cache unter `~/.cache/fen/fennel-cache`.
   Mit `FEN_UNATTENDED` nur nach ausdrücklich gesetztem `XDG_DATA_HOME`.
 
@@ -120,10 +140,20 @@ wieder aufheben.
   schreibgeschützt; `--version` mit Commit und Profil (ohne `PROFILE`: „unbekannt“); Beispiel als Kopie und Editor über `bin/fen` aus fremdem
   Verzeichnis, Bild gleich dem aus dem Checkout; kein Schreiben unter `versions/`; Fennel-Cache unter
   `XDG_CACHE_HOME`; zweite Installation tauscht `current` und behält die vorige, die dritte löscht die älteste;
-  Lizenz von Fennel; `fen <projekt> --editor` gleich `--editor <projekt>`; Paket aus dem Packer der Installation
-  (ohne Bau, mit ihrem `fen`) startet ohne Ersatz.
+  Lizenzen von Fennel und `fortran-sdl3`; Spiel über `…/project.game`; `fen <projekt> --editor` und
+  `--editor <…/project.game>` gleich `--editor <projekt>`; Paket über `fen package` aus dem Packer der Installation
+  (ohne Bau, mit ihrem `fen`, mit Lizenz von `fortran-sdl3`) startet ohne Ersatz. Dritte Installation aus einem Baum
+  fester Verweise (`cp -al`, keine Kopie) ohne `.git`, mit `COMMIT`, unter einem fremden Git-Repo: `build/version`
+  nennt genau den Commit aus `COMMIT`. Beschreibbar gemachte Installation: Ein Lauf ihres Beispiels schreibt nichts
+  darunter.
 - Gegenproben in `install`: `--version` im Checkout ohne Commit; Programm ohne Starter scheitert; Bild eines anderen
-  Schritts weicht ab; fremdes `versions/my-notes` verhindert die Installation und bleibt.
+  Schritts weicht ab; fremdes `versions/my-notes` verhindert die Installation und bleibt; eine andere Datei als
+  `project.game` scheitert; `fen package` in einem Paket (ohne `tools/`) scheitert und schreibt nichts; derselbe Baum
+  ohne `COMMIT` ergibt Commit des fremden Repos mit `-dirty`; mit `build.sh` in der beschreibbaren Installation
+  schreibt derselbe Lauf hinein.
+- In `package` packt Courier City über `fen package` im Checkout (Programm gleich `$FEN_MAIN`); der Text aus
+  `build/dependencies/fortran-sdl3/LICENCE` steht in `LICENSE.md` und `licenses/LICENSE.md` des Pakets (Gegenprobe:
+  dieselbe Prüfung mit einem um ein Wort veränderten Text der Bindung scheitert).
 
 ## Regeln
 

@@ -33,6 +33,7 @@ module api_debug
     use :: runtime_limits, only: limit_miss
     use :: engine_world, only: shared_text
     use :: platform, only: gpu_description
+    use :: build_version, only: FEN_VERSION
     implicit none
     private
 
@@ -194,8 +195,8 @@ contains
     end subroutine api_set_debug_nav_area
 
     ! Angaben über das System; 1 bis 3 Grafikkarte und Treiber, wie SDL sie beim Öffnen des Geräts meldet
-    ! (platform), 4 der Compiler, mit dem die Engine übersetzt ist, 5 seine Optionen (daraus das Profil). Leer, wenn
-    ! unbekannt.
+    ! (platform), 4 der Compiler, mit dem die Engine übersetzt ist, 5 seine Optionen (daraus das Profil), 6 die Fassung
+    ! der Engine (version in fpm.toml, wie fen --version). Leer, wenn unbekannt.
     function api_system_info(kind) result(address)
         integer(c_int), intent(in) :: kind
         type(c_ptr) :: address
@@ -204,6 +205,8 @@ contains
             address = shared_text(compiler_version())
         else if (kind == 5) then
             address = shared_text(compiler_options())
+        else if (kind == 6) then
+            address = shared_text(FEN_VERSION)
         else
             address = shared_text(gpu_description(int(kind)))
         end if

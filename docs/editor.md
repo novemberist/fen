@@ -55,10 +55,12 @@ Jeden Befehl findet die **Befehlspalette** (Strg+Umschalt+P) über seinen Namen;
 ./run.sh -- --editor                          # Startseite ohne Projekt
 ./run.sh -- --editor examples/crystal_hunt    # ein Projekt öffnen
 fen --editor [projekt]                        # dasselbe mit dem installierten Programm
+fen --editor ~/Spiele/meinspiel/project.game  # die Projektdatei steht für ihren Ordner
 ```
 
-`--editor` nimmt ein Verzeichnis mit einer Projektdatei `project.game`; ein absoluter Pfad ist hier erlaubt, ein
-Pfadteil `..` nicht. Ohne Projekt sucht der Editor nicht selbst nach Spielen, sondern zeigt die **Startseite**:
+`--editor` nimmt ein Verzeichnis mit einer Projektdatei `project.game` oder diese Datei selbst (wie Godot
+`project.godot` und Unity, Unreal ihre Projektdatei öffnen); ein absoluter Pfad ist hier erlaubt, ein Pfadteil `..`
+nicht. Ohne Projekt sucht der Editor nicht selbst nach Spielen, sondern zeigt die **Startseite**:
 
 - ein Pfadfeld für ein Verzeichnis mit Projektdatei und die Knöpfe **Öffnen** und **Neues Projekt …**,
 - die zuletzt geöffneten Projekte (höchstens acht, das jüngste zuerst); ein Klick öffnet eines davon,
