@@ -31,6 +31,10 @@ fi
 
 # Installiert die Engine als schreibgeschützte Engine-Wurzel; Aufbau und Starter siehe unten.
 #   ./build.sh install [--prefix p] [--program datei]
+#   ./build.sh install --system --destdir d --libdir pfad [--prefix p] [--program datei]
+# --system ist der Weg der Paketbauer (rpm, makepkg): flache Ablage unter d (Engine-Wurzel <libdir>/fen, Starter
+# <p>/bin/fen mit eingeschriebener Wurzel, Vorgabe p=/usr, Menüeintrag, Symbol, MIME-Typ und AppStream-Daten unter
+# <p>/share), ohne versions/ und ohne Schreibschutz (Rechte setzt der Paketmanager).
 # Ohne --program baut es zuerst im Profil $PROFILE (Vorgabe hier dist); --program übernimmt ein schon gebautes Programm
 # dieses Checkouts samt den übersetzten Skripten und Shadern, ohne zu bauen. Sein Profil kennt build.sh dann nur aus
 # einem ausdrücklich gesetzten $PROFILE; ohne heißt es in build/version „unbekannt“.
@@ -45,66 +49,9 @@ own_stage() {
     [[ "$(basename "$1")" =~ ^\.[0-9]{8}-[0-9]{6}-([0-9a-f]+|none)(-dirty)?(-[0-9]+)?\.[0-9]+$ ]] && [ -d "$1" ] \
         && [ ! -L "$1" ]
 }
-install_engine() {
-    local prefix="${HOME:?}/.local/opt/fen" program= profile="${PROFILE:-dist}" commit name stage previous source shown
-    while [ "$#" -gt 0 ]; do
-        case "$1" in
-            --prefix) prefix="${2:?--prefix erwartet ein Verzeichnis}"; shift 2 ;;
-            --program) program="${2:?--program erwartet ein Programm}"; shift 2 ;;
-            *) echo "build.sh install: unbekanntes Argument $1 (--prefix, --program)" >&2; exit 2 ;;
-        esac
-    done
-    profile_flag_of "$profile" > /dev/null || { echo "Unbekanntes PROFILE: $profile" >&2; exit 2; }
-    # Eine Datei COMMIT in der Wurzel (Quellarchiv ohne .git) nennt den Commit allein; Git wird dann nicht gefragt, sonst
-    # nähme es ein umgebendes fremdes Repo (Paketbau in einem anderen Klon) und meldete -dirty. Vor dem Bau geprüft.
-    commit=
-    if [ -e COMMIT ]; then
-        commit="$(head -n 1 COMMIT)"
-        [[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] \
-            || { echo "build.sh install: COMMIT nennt keinen Commit (7 bis 40 Zeichen 0-9a-f)" >&2; exit 2; }
-        commit="${commit:0:12}"
-    fi
-    if [ -z "$program" ]; then
-        PROFILE="$profile" ./build.sh
-        program="$(PROFILE="$profile" FPM_COMMAND=run ./build.sh fen --runner echo | tail -1)"
-        shown="$profile"
-    elif [ -n "${PROFILE:-}" ]; then
-        shown="$profile"
-    else
-        shown=unbekannt
-    fi
-    [ -x "$program" ] || { echo "build.sh install: kein Programm $program" >&2; exit 1; }
-    program="$(readlink -f "$program")"
-    [ -s build/scripts/_layer_names.lua ] && [ -e build/shaders/.stamp ] \
-        || { echo "build.sh install: Skripte oder Shader nicht übersetzt (erst ./build.sh)" >&2; exit 1; }
-    mkdir -p "$prefix/versions" "$prefix/bin"
-    prefix="$(cd "$prefix" && pwd)"
-    case "$prefix" in *\'*|*$'\n'*) echo "build.sh install: Ziel mit ' oder Zeilenumbruch" >&2; exit 2 ;; esac
-    # Unter versions/ liegen nur eigene Fassungen (Name nach own_version, Datei build/version) und Bühnen
-    # abgebrochener Läufe (.<Fassung>.<PID>). Alles andere gehört jemand anderem: nicht installieren, nichts löschen.
-    for source in "$prefix"/versions/* "$prefix"/versions/.[!.]*; do
-        [ -e "$source" ] || [ -L "$source" ] || continue
-        own_version "$source" || own_stage "$source" || {
-            echo "build.sh install: $source gehört nicht zur Installation; anderes --prefix wählen oder es entfernen" >&2
-            exit 2
-        }
-    done
-    # Während des Kopierens baut niemand in diesem Verzeichnis.
-    exec 8> build/.lock
-    flock 8
-    if [ -z "$commit" ]; then
-        commit="$(git rev-parse --short=12 HEAD 2> /dev/null || echo none)"
-        # Schmutzig: geänderte verfolgte Dateien oder nicht verfolgte unter dem, was die Installation kopiert.
-        if [ -n "$(git status --porcelain --untracked-files=no 2> /dev/null)" ] \
-            || [ -n "$(git status --porcelain --untracked-files=all -- scripts assets examples docs tools README.md \
-                       LICENSE.md 2> /dev/null)" ]; then
-            commit="$commit-dirty"
-        fi
-    fi
-    name="$(date +%Y%m%d-%H%M%S)-$commit"
-    [ ! -e "$prefix/versions/$name" ] || name="$name-$$"
-    stage="$prefix/versions/.$name.$$"
-    trap 'chmod -R u+w "$stage" 2> /dev/null; rm -rf "$stage"' EXIT
+# Füllt eine leere Engine-Wurzel $1 aus dem gebauten Checkout: Programm $2, build/version mit Commit $3 und Profil $4.
+fill_engine_root() {
+    local stage="$1" program="$2" source
     mkdir -p "$stage/build/scripts" "$stage/build/shaders" "$stage/build/editor" "$stage/scripts" "$stage/vendor" \
         "$stage/tools"
     cp "$program" "$stage/fen"
@@ -140,7 +87,146 @@ install_engine() {
     { echo "Fennel (vendor/fennel.lua): MIT License"; echo
       sed -n 's/^-- SPDX-FileCopyrightText: /Copyright (c) /p' "$stage/vendor/fennel.lua" | head -1; echo
       sed -n '/^Permission is hereby granted/,/^SOFTWARE\.$/p' LICENSE.md; } > "$stage/vendor/fennel-LICENSE.txt"
-    printf 'Commit %s, Profil %s\n' "$commit" "$shown" > "$stage/build/version"
+    printf 'Commit %s, Profil %s\n' "$3" "$4" > "$stage/build/version"
+}
+# Commit des Checkouts für build/version, wenn keine Datei COMMIT ihn nennt: git rev-parse, mit -dirty bei geänderten
+# verfolgten Dateien oder nicht verfolgten unter dem, was die Installation kopiert (weitere Pfade als Argumente).
+git_commit() {
+    local commit
+    commit="$(git rev-parse --short=12 HEAD 2> /dev/null || echo none)"
+    if [ -n "$(git status --porcelain --untracked-files=no 2> /dev/null)" ] \
+        || [ -n "$(git status --porcelain --untracked-files=all -- scripts assets examples docs tools README.md \
+                   LICENSE.md "$@" 2> /dev/null)" ]; then
+        commit="$commit-dirty"
+    fi
+    echo "$commit"
+}
+# Systemweite Installation für Paketbauer: install_system DESTDIR LIBDIR PREFIX PROGRAMM COMMIT PROFIL. Schreibt nur
+# unter DESTDIR, in eine noch leere Engine-Wurzel; Pfade ohne DESTDIR sind die nach der Installation. Starter und
+# Dateien unter share/ ersetzt es nur, wenn sie von hier stammen (Starter mit unserer Kopfzeile, sonst gleicher Inhalt).
+DESKTOP_ID=io.github.novemberist.fen
+STARTER_MARK='# Starter der systemweit installierten Engine (geschrieben von build.sh install --system).'
+install_system() {
+    local destdir="${1%/}" libdir="$2" prefix="${3%/}" root target bin share item source
+    local -a sources targets created=()
+    root="${libdir%/}/fen"
+    target="$destdir$root"
+    bin="$destdir$prefix/bin"
+    share="$destdir$prefix/share"
+    case "$root" in *\'*|*$'\n'*) echo "build.sh install: Ziel mit ' oder Zeilenumbruch" >&2; exit 2 ;; esac
+    if [ -e "$target" ] && [ -n "$(ls -A "$target")" ]; then
+        echo "build.sh install --system: $target ist nicht leer; nichts geschrieben" >&2
+        exit 2
+    fi
+    sources=("packaging/linux/$DESKTOP_ID.desktop" "packaging/linux/$DESKTOP_ID.svg" "packaging/linux/$DESKTOP_ID.mime.xml"
+             "packaging/linux/$DESKTOP_ID.metainfo.xml")
+    targets=("$share/applications/$DESKTOP_ID.desktop" "$share/icons/hicolor/scalable/apps/$DESKTOP_ID.svg"
+             "$share/mime/packages/$DESKTOP_ID.xml" "$share/metainfo/$DESKTOP_ID.metainfo.xml")
+    if [ -e "$bin/fen" ] && ! grep -qxF "$STARTER_MARK" "$bin/fen"; then
+        echo "build.sh install --system: $bin/fen stammt nicht von build.sh; nichts geschrieben" >&2
+        exit 2
+    fi
+    for item in 0 1 2 3; do
+        if [ -e "${targets[$item]}" ] && ! cmp -s "${sources[$item]}" "${targets[$item]}"; then
+            echo "build.sh install --system: ${targets[$item]} gibt es schon mit anderem Inhalt; nichts geschrieben" >&2
+            exit 2
+        fi
+    done
+    # Ein abgebrochener Lauf nimmt fort, was er angelegt hat (die Wurzel war leer), sonst wiese der nächste es ab.
+    for item in "$target" "$bin/fen" "${targets[@]}"; do
+        [ -e "$item" ] || created+=("$item")
+    done
+    # Die Liste steht fertig in der Falle: Bei einem Abbruch durch set -e sind die lokalen Namen schon fort.
+    trap "rm -rf $(printf '%q ' "${created[@]}")" EXIT
+    fill_engine_root "$target" "$4" "$5" "$6"
+    mkdir -p "$bin"
+    # Starter mit eingeschriebener Wurzel: Sie wechselt nur mit dem Paket, kein Verweis ist aufzulösen.
+    printf '%s\n' '#!/bin/sh' "$STARTER_MARK" "FEN_ROOT='$root' exec '$root/fen' \"\$@\"" > "$bin/fen"
+    for item in 0 1 2 3; do
+        install -Dm644 "${sources[$item]}" "${targets[$item]}"
+    done
+    # Rechte wie in Paketen üblich: Ordner und Programme 755, sonst 644.
+    chmod -R u+w,go-w,a+rX "$target"
+    chmod 755 "$bin/fen"
+    trap - EXIT
+    echo "Installiert: $target (Commit $5, Profil $6); Starter $bin/fen"
+}
+install_engine() {
+    local prefix= program= profile="${PROFILE:-dist}" commit name stage previous source shown system= destdir= libdir=
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --prefix) prefix="${2:?--prefix erwartet ein Verzeichnis}"; shift 2 ;;
+            --program) program="${2:?--program erwartet ein Programm}"; shift 2 ;;
+            --system) system=1; shift ;;
+            --destdir) destdir="${2:?--destdir erwartet ein Verzeichnis}"; shift 2 ;;
+            --libdir) libdir="${2:?--libdir erwartet einen Pfad}"; shift 2 ;;
+            *) echo "build.sh install: unbekanntes Argument $1 (--prefix, --program, --system, --destdir, --libdir)" >&2
+               exit 2 ;;
+        esac
+    done
+    if [ -n "$system" ]; then
+        prefix="${prefix:-/usr}"
+        [ -n "$destdir" ] && [ -n "$libdir" ] \
+            || { echo "build.sh install --system: --destdir und --libdir fehlen" >&2; exit 2; }
+        for source in "$destdir" "$libdir" "$prefix"; do
+            [[ "$source" == /* ]] || { echo "build.sh install --system: $source ist kein absoluter Pfad" >&2; exit 2; }
+        done
+    elif [ -n "$destdir$libdir" ]; then
+        echo "build.sh install: --destdir und --libdir nur mit --system" >&2; exit 2
+    fi
+    prefix="${prefix:-${HOME:?}/.local/opt/fen}"
+    profile_flag_of "$profile" > /dev/null || { echo "Unbekanntes PROFILE: $profile" >&2; exit 2; }
+    # Eine Datei COMMIT in der Wurzel (Quellarchiv ohne .git) nennt den Commit allein; Git wird dann nicht gefragt, sonst
+    # nähme es ein umgebendes fremdes Repo (Paketbau in einem anderen Klon) und meldete -dirty. Vor dem Bau geprüft.
+    commit=
+    if [ -e COMMIT ]; then
+        commit="$(head -n 1 COMMIT)"
+        [[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] \
+            || { echo "build.sh install: COMMIT nennt keinen Commit (7 bis 40 Zeichen 0-9a-f)" >&2; exit 2; }
+        commit="${commit:0:12}"
+    fi
+    if [ -z "$program" ]; then
+        PROFILE="$profile" ./build.sh
+        program="$(PROFILE="$profile" FPM_COMMAND=run ./build.sh fen --runner echo | tail -1)"
+        shown="$profile"
+    elif [ -n "${PROFILE:-}" ]; then
+        shown="$profile"
+    else
+        shown=unbekannt
+    fi
+    [ -x "$program" ] || { echo "build.sh install: kein Programm $program" >&2; exit 1; }
+    program="$(readlink -f "$program")"
+    [ -s build/scripts/_layer_names.lua ] && [ -e build/shaders/.stamp ] \
+        || { echo "build.sh install: Skripte oder Shader nicht übersetzt (erst ./build.sh)" >&2; exit 1; }
+    if [ -n "$system" ]; then
+        exec 8> build/.lock
+        flock 8
+        [ -n "$commit" ] || commit="$(git_commit packaging)"
+        install_system "$destdir" "$libdir" "$prefix" "$program" "$commit" "$shown"
+        return 0
+    fi
+    mkdir -p "$prefix/versions" "$prefix/bin"
+    prefix="$(cd "$prefix" && pwd)"
+    case "$prefix" in *\'*|*$'\n'*) echo "build.sh install: Ziel mit ' oder Zeilenumbruch" >&2; exit 2 ;; esac
+    # Unter versions/ liegen nur eigene Fassungen (Name nach own_version, Datei build/version) und Bühnen
+    # abgebrochener Läufe (.<Fassung>.<PID>). Alles andere gehört jemand anderem: nicht installieren, nichts löschen.
+    for source in "$prefix"/versions/* "$prefix"/versions/.[!.]*; do
+        [ -e "$source" ] || [ -L "$source" ] || continue
+        own_version "$source" || own_stage "$source" || {
+            echo "build.sh install: $source gehört nicht zur Installation; anderes --prefix wählen oder es entfernen" >&2
+            exit 2
+        }
+    done
+    # Während des Kopierens baut niemand in diesem Verzeichnis.
+    exec 8> build/.lock
+    flock 8
+    [ -n "$commit" ] || commit="$(git_commit)"
+    name="$(date +%Y%m%d-%H%M%S)-$commit"
+    [ ! -e "$prefix/versions/$name" ] || name="$name-$$"
+    stage="$prefix/versions/.$name.$$"
+    # Pfad beim Setzen einsetzen: Bei einem Abbruch durch set -e ist die lokale Variable fort, wenn die Falle läuft.
+    trap "chmod -R u+w $(printf '%q' "$stage") 2> /dev/null; rm -rf $(printf '%q' "$stage")" EXIT
+    fill_engine_root "$stage" "$program" "$commit" "$shown"
     chmod -R a-w "$stage"
     mv -T "$stage" "$prefix/versions/$name"
     trap - EXIT

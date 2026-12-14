@@ -51,10 +51,12 @@ Third-party files in this repository keep their own licenses:
   `vendor/fennel-LICENSE.txt`.
 - fortran-sdl3 (the Fortran interface to SDL3 from
   https://github.com/interkosmos/fortran-sdl3, fetched at build time into
-  `build/dependencies/`, not part of this repository), compiled statically into
-  the program `fen` and into the program of every package: ISC License, text
-  below.
-- The interface icons `assets/icons/*.svg` are own drawings under the MIT
+  `build/dependencies/`, not part of this repository; the source archive of a
+  release carries it as `vendor/fortran-sdl3/` with its `LICENCE`), compiled
+  statically into the program `fen` and into the program of every package: ISC
+  License, text below.
+- The interface icons `assets/icons/*.svg` and the application icon
+  `packaging/linux/io.github.novemberist.fen.svg` are own drawings under the MIT
   license of this repository; no third-party icon theme is included.
 
 ---

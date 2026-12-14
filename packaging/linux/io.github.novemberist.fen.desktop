@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Fen
+GenericName=Game Engine
+GenericName[de]=Spiel-Engine
+Comment=3D game engine with editor, scripted in Fennel
+Comment[de]=3D-Engine mit Editor und Skripten in Fennel
+Exec=fen --editor %f
+Icon=io.github.novemberist.fen
+Terminal=false
+Categories=Development;IDE;
+Keywords=game;engine;3D;editor;Fennel;
+MimeType=application/x-fen-project;
+StartupNotify=true

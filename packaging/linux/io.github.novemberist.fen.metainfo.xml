@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.novemberist.fen</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT AND ISC AND OFL-1.1 AND OFL-1.1-RFN</project_license>
+  <name>Fen</name>
+  <summary>3D game engine with editor, scripted in Fennel</summary>
+  <summary xml:lang="de">3D-Engine mit Editor und Skripten in Fennel</summary>
+  <developer id="io.github.novemberist">
+    <name>Alexander Koppe</name>
+  </developer>
+  <description>
+    <p>
+      Fen is a lightweight 3D game engine written in Fortran, rendering with SDL3 GPU (Vulkan). Games are written in
+      Fennel and run on LuaJIT. The built-in editor edits scenes, materials, animations and scripts, starts the game
+      in its own window and exports a project as a folder that players start without the engine.
+    </p>
+    <p xml:lang="de">
+      Fen ist eine leichtgewichtige 3D-Engine in Fortran, die mit SDL3 GPU (Vulkan) zeichnet. Spiele entstehen in
+      Fennel und laufen auf LuaJIT. Der eingebaute Editor bearbeitet Szenen, Materialien, Animationen und Skripte,
+      startet das Spiel im eigenen Fenster und exportiert ein Projekt als Ordner, den Spieler ohne die Engine starten.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.novemberist.fen.desktop</launchable>
+  <url type="homepage">https://github.com/novemberist/fen</url>
+  <url type="bugtracker">https://github.com/novemberist/fen/issues</url>
+  <provides>
+    <binary>fen</binary>
+    <mediatype>application/x-fen-project</mediatype>
+  </provides>
+  <categories>
+    <category>Development</category>
+    <category>IDE</category>
+  </categories>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-14"/>
+  </releases>
+</component>

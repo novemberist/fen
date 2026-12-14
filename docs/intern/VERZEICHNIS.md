@@ -11,4 +11,5 @@ Dateien und 400 KB zusammen (`tools/budgets.txt`): Wird eine Datei zu lang, wird
 | `budgets.md` | Budgets, Sperrklinke, Anheben, Zuordnung der Dateien, Gebiete, Umgebungsvariablen |
 | `pakete.md` | Paket eines Projekts (`tools/package.sh`, `package_project.py`), Marke `Fen Package 1`, Starter `start.sh`, Zeilenvertrag mit dem Editor-Export, `build.sh install`, `--version`, `fen <projekt>`, Gruppen `package` und `install` |
 | `prueflauf.md` | `tools/check.sh`, Stufen, Gruppen, Kopfzeilen, Beleg, Hooks, Zeiten, Ergebnisverlauf |
+| `verteilung.md` | Verteilung der Engine: `build.sh install --system`, `packaging/` (Spec, PKGBUILD, `.SRCINFO`, `.desktop`, MIME, metainfo, Symbol), Fassung in fünf Dateien, `tools/release.sh`, `tools/packaging_check.sh`, Veröffentlichen (Tag, GitHub-Release, COPR, AUR) |
 | `umzug.md` | Übernehmen aus dem Archiv, Schichten, Herausschneiden, Bereinigen, Herkunft, Prüfungen mitnehmen |

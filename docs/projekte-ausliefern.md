@@ -39,6 +39,23 @@ fen --version                           # fen 0.1.0 (Commit <sha>, Profil dist)
   (etwa ein entpacktes Archiv) nennt den Commit in einer Datei `COMMIT` an seiner Wurzel; `build.sh install` nimmt
   dann nur sie.
 
+### Aus den Paketquellen (ab der ersten Veröffentlichung)
+
+Mit der ersten veröffentlichten Fassung kommt Fen als Paket für Fedora (COPR) und Arch Linux (AUR); bis dahin gibt
+es diese Quellen noch nicht.
+
+```bash
+sudo dnf copr enable <konto>/fen && sudo dnf install fen       # Fedora; <konto> steht mit der Veröffentlichung fest
+yay -S fen                                                     # Arch Linux, mit einem AUR-Helfer
+```
+
+Das Paket legt die Engine nach `/usr/lib64/fen` (Arch: `/usr/lib/fen`) und den Befehl `fen` nach `/usr/bin`, dazu
+einen Eintrag im Anwendungsmenü und die Zuordnung von `project.game`: Ein Doppelklick darauf öffnet das Projekt im
+Editor (`fen --editor <…/project.game>`). Bedienung, Schreiborte und `fen package` sind dieselben wie oben; Fassungen
+nebeneinander gibt es hier nicht, der Paketmanager ersetzt die alte. Die Pakete sind wie `build.sh install` für
+x86-64-v2 gebaut (Prozessoren etwa ab 2009) und brauchen einen Vulkan-Treiber (unter Fedora `mesa-vulkan-drivers`,
+unter Arch ein Paket, das `vulkan-driver` bereitstellt).
+
 Godot liefert ebenso eine Programmdatei, die Projekte per Pfad öffnet (`godot --path`, `godot -e`); Unity und Unreal
 halten Editor-Fassungen nebeneinander über Hub und Launcher. Fen hält Fassungen nebeneinander, eine davon aktiv.
 

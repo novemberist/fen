@@ -77,3 +77,4 @@ class engine scripts/*
 class engine api/*
 class meta .gitignore
 class meta fpm.toml
+class meta packaging/*

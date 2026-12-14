@@ -96,6 +96,9 @@ die letzten fünf Zeilen in der Fehlerzeile. Der Editor-Export deutet diese Zeil
   `fennel_globals.lua`); Beispiele ohne `dist/`, danach
   `chmod -R a-w`. Bühne `versions/.<Name>.<PID>`, `mv -T`; `current` wird über einen Verweis atomar getauscht, dann der
   Starter `bin/fen` (setzt `FEN_ROOT` auf das aufgelöste `current`). Die vorige Version bleibt, ältere werden gelöscht.
+- `build.sh install --system --destdir d --libdir pfad` (`install_system`) ist der Weg der Paketbauer: flache Ablage
+  ohne `versions/` und Schreibschutz, Einzelheiten in `docs/intern/verteilung.md`. Beide Wege füllen die Wurzel über
+  `fill_engine_root`; Neues für die Installation kommt dorthin.
 - Gelöscht wird unter `versions/` nur Eigenes: `own_version` (Name `<JJJJMMTT>-<HHMMSS>-<Commit>[-dirty][-PID]`,
   Ordner mit `build/version`) und `own_stage` (`.<Fassung>.<PID>`). Liegt dort anderes, bricht `install` vor dem
   Bauen ab und löscht nichts. `-dirty`: geänderte verfolgte Dateien oder nicht verfolgte unter dem, was kopiert wird.
@@ -150,7 +153,7 @@ wieder aufheben.
   Schritts weicht ab; fremdes `versions/my-notes` verhindert die Installation und bleibt; eine andere Datei als
   `project.game` scheitert; `fen package` in einem Paket (ohne `tools/`) scheitert und schreibt nichts; derselbe Baum
   ohne `COMMIT` ergibt Commit des fremden Repos mit `-dirty`; mit `build.sh` in der beschreibbaren Installation
-  schreibt derselbe Lauf hinein.
+  schreibt derselbe Lauf hinein. Den Fall `--system` beschreibt `docs/intern/verteilung.md`.
 - In `package` packt Courier City über `fen package` im Checkout (Programm gleich `$FEN_MAIN`); der Text aus
   `build/dependencies/fortran-sdl3/LICENCE` steht in `LICENSE.md` und `licenses/LICENSE.md` des Pakets (Gegenprobe:
   dieselbe Prüfung mit einem um ein Wort veränderten Text der Bindung scheitert).
@@ -160,5 +163,5 @@ wieder aufheben.
 - Keine neue `FEN_*`-Variable und keine Prüfoption im Packer oder Starter (`docs/intern/budgets.md`); Prüffälle
   arbeiten mit Wegwerfordnern und Attrappen.
 - Die Gruppen bauen nicht und bleiben unter 60 s; neue Fälle eher in den Selbsttest als in eine Gruppe.
-- Paketform ist der Ordner mit Starter; Archive, generische Pakete für fremde Distributionen und Verteilung über
-  Paketquellen gehören nicht in den Packer, solange es keinen Auftrag dafür gibt.
+- Paketform ist der Ordner mit Starter. Die Engine selbst kommt über Paketquellen (COPR, AUR) aus
+  `build.sh install --system`; Quellarchiv, Paketbeschreibungen und Veröffentlichung: `docs/intern/verteilung.md`.

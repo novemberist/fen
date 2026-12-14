@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gruppe: Installation (build.sh install mit dem Programm des Prüflaufs): Beispiel (auch als project.game) und Editor starten über den Starter aus fremdem Verzeichnis, Bild gleich dem aus dem Checkout, Installation schreibgeschützt und unberührt, auch beschreibbar, --version mit Commit und Profil (unbekannt ohne PROFILE), Commit aus COMMIT unter fremdem Git-Repo, fen package, Lizenzen, zweite Installation tauscht und behält die vorige; Gegenproben ohne Starter, mit anderem Schritt, ohne Installation, ohne COMMIT, mit build.sh, ohne Packer
+# Gruppe: Installation (build.sh install mit dem Programm des Prüflaufs): Beispiel (auch als project.game) und Editor starten über den Starter aus fremdem Verzeichnis, Bild gleich dem aus dem Checkout, Installation schreibgeschützt und unberührt, auch beschreibbar, --version mit Commit und Profil (unbekannt ohne PROFILE), Commit aus COMMIT unter fremdem Git-Repo, fen package, Lizenzen, zweite Installation tauscht und behält die vorige; Gegenproben ohne Starter, mit anderem Schritt, ohne Installation, ohne COMMIT, mit build.sh, ohne Packer; systemweite Ablage (--system) mit Starter, Menüeintrag, MIME-Typ und metainfo, Gegenproben nicht leere Wurzel und fremder Starter
 # Area: tools
 source tools/check/lib.sh
 export SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy FEN_UNATTENDED=1
@@ -138,3 +138,54 @@ touch "$version/build.sh" "$dir/marker"
 expect "main: 5 Frames gezeichnet" "$inst/bin/fen" "$version/examples/crystal_hunt" --no-validation --frames 5
 [ -n "$(find "$version" -newer "$dir/marker" -print -quit)" ] || fail "Gegenprobe: Lauf im Checkout schrieb nichts"
 cd "$ROOT"
+
+# Systemweite Ablage für Paketbauer (--system): flach unter <libdir>/fen, Starter mit eingeschriebener Wurzel, Menü,
+# Symbol, MIME-Typ, AppStream; nicht schreibgeschützt, ohne versions/. DESTDIR / installiert an Ort und Stelle.
+sys="$dir/sys"
+expect "Installiert: $sys/lib/fen " env PROFILE=debug ./build.sh install --system --destdir / --libdir "$sys/lib" \
+    --prefix "$sys/usr" --program "$FEN_MAIN"
+share="$sys/usr/share"
+for file in "$sys/lib/fen/fen" "$sys/lib/fen/build/version" "$sys/lib/fen/tools/package.sh" \
+    "$share/applications/io.github.novemberist.fen.desktop" "$share/mime/packages/io.github.novemberist.fen.xml" \
+    "$share/icons/hicolor/scalable/apps/io.github.novemberist.fen.svg" \
+    "$share/metainfo/io.github.novemberist.fen.metainfo.xml"; do
+    [ -f "$file" ] || fail "--system: $file fehlt"
+done
+[ ! -e "$sys/lib/fen/versions" ] && [ ! -e "$sys/lib/fen/current" ] && [ -w "$sys/lib/fen/assets" ] \
+    || fail "--system: Ablage nicht flach oder schreibgeschützt"
+grep -qxF "FEN_ROOT='$sys/lib/fen' exec '$sys/lib/fen/fen' \"\$@\"" "$sys/usr/bin/fen" \
+    || fail "--system: Starter ohne eingeschriebene Wurzel"
+grep -qx 'Exec=fen --editor %f' "$share/applications/io.github.novemberist.fen.desktop" \
+    && grep -q '<glob pattern="project.game"' "$share/mime/packages/io.github.novemberist.fen.xml" \
+    && grep -q "<release version=\"$fen_version\"" "$share/metainfo/io.github.novemberist.fen.metainfo.xml" \
+    || fail "--system: Menüeintrag, MIME-Typ oder metainfo passen nicht"
+if command -v desktop-file-validate > /dev/null; then
+    desktop-file-validate "$share/applications/io.github.novemberist.fen.desktop" || fail "--system: .desktop ungültig"
+else
+    echo "Hinweis: desktop-file-validate fehlt, Menüeintrag nicht geprüft"
+fi
+if command -v appstream-util > /dev/null; then
+    appstream-util validate-relax --nonet "$share/metainfo/io.github.novemberist.fen.metainfo.xml" > /dev/null \
+        || fail "--system: metainfo ungültig"
+else
+    echo "Hinweis: appstream-util fehlt, metainfo nicht geprüft"
+fi
+[[ "$("$sys/usr/bin/fen" --version)" =~ ^fen\ ${fen_version//./\\.}\ \(Commit\ [0-9a-f]+(-dirty)?,\ Profil\ debug\)$ ]] \
+    || fail "--system: --version"
+touch "$dir/marker"
+cd "$dir/away"
+# Die Projektdatei als Argument wie beim Doppelklick (--editor …/project.game prüft der Benutzerweg oben).
+expect "Bildschirmfoto gespeichert" "$sys/usr/bin/fen" ../project/project.game --no-validation --frames 60 \
+    --screenshot shot_system.png
+python3 "$ROOT/tools/check/compare_png.py" same shot_system.png "$dir/checkout.png" || fail "--system: Bild weicht ab"
+cd "$ROOT"
+[ -z "$(find "$sys" -newer "$dir/marker" -print -quit)" ] || fail "--system: Lauf hat in die Installation geschrieben"
+# Gegenprobe: Eine zweite Installation in dieselbe, nicht leere Wurzel schreibt nichts.
+refused "ist nicht leer; nichts geschrieben" env PROFILE=debug ./build.sh install --system --destdir / \
+    --libdir "$sys/lib" --prefix "$sys/usr" --program "$FEN_MAIN"
+[ -z "$(find "$sys" -newer "$dir/marker" -print -quit)" ] || fail "--system: Gegenprobe hat geschrieben"
+# Gegenprobe: Einen fremden Starter ersetzt --system nicht.
+mkdir -p "$dir/sys2/usr/bin" && echo fremd > "$dir/sys2/usr/bin/fen"
+refused "stammt nicht von build.sh; nichts geschrieben" env PROFILE=debug ./build.sh install --system --destdir / \
+    --libdir "$dir/sys2/lib" --prefix "$dir/sys2/usr" --program "$FEN_MAIN"
+[ "$(cat "$dir/sys2/usr/bin/fen")" = fremd ] && [ ! -e "$dir/sys2/lib" ] || fail "--system: fremder Starter ersetzt"

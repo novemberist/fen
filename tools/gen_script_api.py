@@ -79,6 +79,11 @@ def fortran(functions):
         "    private",
         "",
         "    public :: script_api_keep",
+        "    ! Ausdrücklich öffentlich: Manche gfortran-Fassungen (etwa die von Arch Linux) exportieren private",
+        "    ! bind(C)-Prozeduren nicht, und die FFI fände sie dann nicht.",
+    ]
+    out += [f"    public :: engine_{name}" for _, name, _, _ in functions]
+    out += [
         "",
         "contains",
         "",
