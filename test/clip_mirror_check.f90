@@ -27,8 +27,8 @@ program clip_mirror_check
     real(c_float), parameter :: PI = 3.14159265358979323846_c_float
     real(c_float), parameter :: TO_DEGREES = 180.0_c_float / PI
     integer, parameter :: NODES = 11
-    integer, parameter :: BECKEN = 1, RUMPF = 2, ARM_L = 3, ARM_R = 4, HAND_L = 5, HAND_R = 6, BEIN_L = 7, &
-        BEIN_R = 8, THIGH_L = 9, THIGH_R = 10, KOPF = 11
+    integer, parameter :: PELVIS = 1, TORSO = 2, ARM_L = 3, ARM_R = 4, HAND_L = 5, HAND_R = 6, LEG_L = 7, &
+        LEG_R = 8, THIGH_L = 9, THIGH_R = 10, HEAD = 11
 
     failures = 0
     checks = 0
@@ -109,17 +109,17 @@ contains
         made%rotation(4, :) = 1.0_c_float
         arm = axis_angle([0.3_c_float, 0.2_c_float, 1.0_c_float], 0.4_c_float)
         hand = axis_angle([1.0_c_float, 0.5_c_float, 0.2_c_float], 0.3_c_float)
-        call node(made, BECKEN, "Becken", 0, [0.0_c_float, 0.9_c_float, 0.0_c_float])
-        call node(made, RUMPF, "Rumpf", BECKEN, [0.0_c_float, 0.1_c_float, 0.0_c_float])
-        call node(made, ARM_L, "Arm links", RUMPF, [0.26_c_float, 0.4_c_float, 0.01_c_float], arm)
-        call node(made, ARM_R, "Arm rechts", RUMPF, [-0.26_c_float, 0.4_c_float, 0.01_c_float], flip(arm))
+        call node(made, PELVIS, "Becken", 0, [0.0_c_float, 0.9_c_float, 0.0_c_float])
+        call node(made, TORSO, "Rumpf", PELVIS, [0.0_c_float, 0.1_c_float, 0.0_c_float])
+        call node(made, ARM_L, "Arm links", TORSO, [0.26_c_float, 0.4_c_float, 0.01_c_float], arm)
+        call node(made, ARM_R, "Arm rechts", TORSO, [-0.26_c_float, 0.4_c_float, 0.01_c_float], flip(arm))
         call node(made, HAND_L, "Hand.L", ARM_L, [0.03_c_float, -0.5_c_float, 0.02_c_float], hand)
         call node(made, HAND_R, "Hand.R", ARM_R, [-0.03_c_float, -0.5_c_float, 0.02_c_float], flip(hand))
-        call node(made, BEIN_L, "Bein links", BECKEN, [0.1_c_float, -0.1_c_float, 0.0_c_float])
-        call node(made, BEIN_R, "Bein rechts", BECKEN, [-0.1_c_float, -0.1_c_float, 0.0_c_float])
-        call node(made, THIGH_L, "Bip01 L Thigh", BECKEN, [0.2_c_float, 0.0_c_float, 0.05_c_float])
-        call node(made, THIGH_R, "Bip01 R Thigh", BECKEN, [-0.2_c_float, 0.0_c_float, 0.05_c_float])
-        call node(made, KOPF, "Kopf", RUMPF, [0.0_c_float, 0.6_c_float, 0.0_c_float])
+        call node(made, LEG_L, "Bein links", PELVIS, [0.1_c_float, -0.1_c_float, 0.0_c_float])
+        call node(made, LEG_R, "Bein rechts", PELVIS, [-0.1_c_float, -0.1_c_float, 0.0_c_float])
+        call node(made, THIGH_L, "Bip01 L Thigh", PELVIS, [0.2_c_float, 0.0_c_float, 0.05_c_float])
+        call node(made, THIGH_R, "Bip01 R Thigh", PELVIS, [-0.2_c_float, 0.0_c_float, 0.05_c_float])
+        call node(made, HEAD, "Kopf", TORSO, [0.0_c_float, 0.6_c_float, 0.0_c_float])
         if (present(skew)) then
             made%translation(1, ARM_R) = made%translation(1, ARM_R) - skew(1)
             made%rotation(:, ARM_R) = mul(axis_angle([0.0_c_float, 0.0_c_float, 1.0_c_float], skew(2) / TO_DEGREES), &
@@ -156,14 +156,14 @@ contains
         do c = 1, 9
             made%channels(c)%times = [(0.25_c_float * k, k = 0, 4)]
         end do
-        call track(made, 1, BECKEN, PATH_TRANSLATION)
-        call track(made, 2, BECKEN, PATH_ROTATION)
+        call track(made, 1, PELVIS, PATH_TRANSLATION)
+        call track(made, 2, PELVIS, PATH_ROTATION)
         call track(made, 3, ARM_R, PATH_ROTATION)
         call track(made, 4, ARM_L, PATH_ROTATION)
         call track(made, 5, HAND_R, PATH_TRANSLATION)
-        call track(made, 6, BEIN_R, PATH_ROTATION)
+        call track(made, 6, LEG_R, PATH_ROTATION)
         call track(made, 7, THIGH_L, PATH_ROTATION)
-        call track(made, 8, KOPF, PATH_ROTATION)
+        call track(made, 8, HEAD, PATH_ROTATION)
         call track(made, 9, HAND_L, PATH_ROTATION)
         do k = 1, 5
             t = made%channels(1)%times(k)
@@ -398,10 +398,10 @@ contains
         partner = rig_partner(skeleton)
         call check("Paar Arm links ↔ Arm rechts", partner(ARM_L) == ARM_R .and. partner(ARM_R) == ARM_L)
         call check("Paar Hand.L ↔ Hand.R", partner(HAND_L) == HAND_R .and. partner(HAND_R) == HAND_L)
-        call check("Paar Bein links ↔ Bein rechts", partner(BEIN_L) == BEIN_R .and. partner(BEIN_R) == BEIN_L)
+        call check("Paar Bein links ↔ Bein rechts", partner(LEG_L) == LEG_R .and. partner(LEG_R) == LEG_L)
         call check("Paar Bip01 L Thigh ↔ Bip01 R Thigh", partner(THIGH_L) == THIGH_R .and. partner(THIGH_R) == THIGH_L)
-        call check("Becken, Rumpf, Kopf ohne Partner", partner(BECKEN) == 0 .and. partner(RUMPF) == 0 .and. &
-                   partner(KOPF) == 0)
+        call check("Becken, Rumpf, Kopf ohne Partner", partner(PELVIS) == 0 .and. partner(TORSO) == 0 .and. &
+                   partner(HEAD) == 0)
         names = [character(len=NODE_NAME_LENGTH) :: "Arm links", "Arm links", "Arm rechts", "Fuß links"]
         call mirror_pairs(names, builtin_mirror_rules(), other, doubled, name)
         call check("doppelter Name: kein Paar, gemeldet", all(other == 0) .and. doubled >= 1 .and. &
@@ -500,7 +500,7 @@ contains
         skeleton = make_rig([0.002_c_float, 1.0_c_float])
         frame = rig_frame(skeleton)
         call check("unsymmetrisch: Ruhekorrektur am rechten und linken Arm", .not. frame%plain(ARM_L) .and. &
-                   .not. frame%plain(ARM_R) .and. frame%plain(BECKEN))
+                   .not. frame%plain(ARM_R) .and. frame%plain(PELVIS))
         clips = skeleton%clips
         call apply_clip_edits(clips, edits, report, skeleton%names, skeleton%parent, skeleton%rotation, skeleton%scale, &
                               skeleton%translation)
@@ -511,7 +511,7 @@ contains
             angle, " Grad"
         call check("unsymmetrisch: Drehung relativ zur Ruhelage Spiegelbild (< 0,01 Grad)", angle < 0.01_c_float)
         call check("unsymmetrisch: Ort weicht um die Unsymmetrie ab (unter 1 cm)", place < 0.01_c_float)
-        call compare_world(skeleton, clips(1), clips(2), rig_partner(skeleton), place, angle, BECKEN)
+        call compare_world(skeleton, clips(1), clips(2), rig_partner(skeleton), place, angle, PELVIS)
         call check("unsymmetrisch: Becken (ohne Unsymmetrie darüber) genau", place < 1.0e-5_c_float)
         twice = clips(2)
         call mirror_clip(twice, frame)
@@ -700,14 +700,14 @@ contains
         character(len=:), allocatable :: reason
 
         skeleton = make_rig()
-        skeleton%names(BEIN_R) = "Bein hinten"
+        skeleton%names(LEG_R) = "Bein hinten"
         frame = rig_frame(skeleton)
         reason = mirror_problem(skeleton%clips(1), frame, skeleton%names)
         print '(2a)', "clip_mirror_check: teilweise Paare: ", reason
         call check("teilweise Paare: der seitliche Knoten mit Kanal ohne Partner wird genannt", &
                    index(reason, "Bein hinten") > 0 .and. index(reason, "seitlich") > 0)
         skeleton = make_rig()
-        skeleton%parent(HAND_R) = RUMPF
+        skeleton%parent(HAND_R) = TORSO
         frame = rig_frame(skeleton)
         reason = mirror_problem(skeleton%clips(1), frame, skeleton%names)
         print '(2a)', "clip_mirror_check: Eltern: ", reason
@@ -774,14 +774,14 @@ contains
 
         skeleton = make_rig()
         skeleton%translation = 100.0_c_float * skeleton%translation
-        skeleton%translation(1, KOPF) = 0.11_c_float
+        skeleton%translation(1, HEAD) = 0.11_c_float
         reason = mirror_problem(skeleton%clips(1), rig_frame(skeleton), skeleton%names)
         call check("Zentimeter: Kopf 0,11 Einheiten neben der Mitte mit Kanal spiegelt (" // reason // ")", reason == "")
-        skeleton%names(BEIN_R) = "Bein hinten"
+        skeleton%names(LEG_R) = "Bein hinten"
         reason = mirror_problem(skeleton%clips(1), rig_frame(skeleton), skeleton%names)
         call check("Gegenprobe Zentimeter: seitlicher Knoten ohne Partner abgelehnt", index(reason, "Bein hinten") > 0)
         skeleton = make_rig()
-        skeleton%translation(1, KOPF) = 0.02_c_float
+        skeleton%translation(1, HEAD) = 0.02_c_float
         reason = mirror_problem(skeleton%clips(1), rig_frame(skeleton), skeleton%names)
         call check("Gegenprobe Meter: Kopf 2 cm neben der Mitte mit Kanal gilt als seitlich", index(reason, "Kopf") > 0)
     end subroutine case_units
@@ -900,7 +900,7 @@ contains
         call check("root_delta gespiegelt = (−dx, dy, dz, −Gier) (< 1e-6)", &
                    maxval(abs(flipped - [-plain(1), plain(2), plain(3), -plain(4)])) < 1.0e-6_c_float)
         call check("Gegenprobe: root_delta des Originals hat dx ≠ 0", abs(plain(1)) > 1.0e-3_c_float)
-        call check("Wurzelknoten ohne Partner bleibt", clips(2)%root_node == BECKEN .and. &
+        call check("Wurzelknoten ohne Partner bleibt", clips(2)%root_node == PELVIS .and. &
                    clips(2)%root_mask == clips(1)%root_mask)
     end subroutine case_root
 

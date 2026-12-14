@@ -184,7 +184,7 @@
 ;; gedrückt und gewählt der Symbole statt der Textfarbe, damit der Schattenton (×0,17) mindestens 1,5:1 gegen die
 ;; Deckfläche behält; in der Textfarbe verschmölze die Würfelseite (1,2:1). Hover und gedrückt sind Nachbarstufen
 ;; (`stepped`, `shade` in ui_widgets_theme), keine Mischung.
-(local GRAU
+(local GRAY
   {:dark-warm {:ladder [0x1c1916 0x23201d 0x2a2724 0x322e2b 0x3a3734 0x45423e 0x514e4a]
                :text 0xe6e4e1 :dim 0xa6a4a2 :symbol-ink 0xb2aea9
                :comment 0x979592 :gutter 0x8b8986 :bracket 0x888683 :gutter-current 0xbfbdba :name 0xd9d7d4}
@@ -217,7 +217,7 @@
 ;; dunkel mindestens 4,8:1, hell mindestens 4,1:1 (Symbole brauchen 3:1).
 ;; Hell ist die Warnung Ocker 0x876d00 (Farbton 92, Abstand zum Fehler in OKLab 0,182; das Orangebraun der Zahlen
 ;; 0xae4f00 läge mit 0,092 zu nah am Fehler). Das färbt Umschalter und Punkt der Konsole (:symbol-kind-warning,
-;; :badge-warning) und die Warnzeilen (eigener Platz :warning der Zellpalette, `grau-code`); Zahlen im Zellraster
+;; :badge-warning) und die Warnzeilen (eigener Platz :warning der Zellpalette, `gray-code`); Zahlen im Zellraster
 ;; bleiben 0xae4f00. Ocker gegen den Grund: S1 4,9:1, S2 (Konsole) 4,55:1, S3 4,2:1, S4 3,8:1.
 (local SIGNALS
   {:dark {:error 0xf96e79 :warning 0xe7d26c :success 0x7ec97a}
@@ -249,7 +249,7 @@
 (fn accent-of [mode tone accent]
   "Die vier Werte des Akzents (:accent :accent-text :accent-soft :accent-mark) für Thema und Grauton. Unbekannte
   Namen gelten als der Vorgabeakzent."
-  (let [g (. GRAU (.. mode "-" tone))
+  (let [g (. GRAY (.. mode "-" tone))
         l g.ladder]
     (if (= accent :graphite)
         (if (= mode :dark)
@@ -303,9 +303,9 @@
   (each [_ v (ipairs list)] (when (= v name) (set found v)))
   found)
 
-(fn grau-palette [mode tone accent base]
+(fn gray-palette [mode tone accent base]
   "Palette des Grauleiter-Themas aus Leiter und Akzent; `base` liefert die übrigen Schlüssel (Achsen, Symbolfläche)."
-  (let [g (. GRAU (.. mode "-" tone))
+  (let [g (. GRAY (.. mode "-" tone))
         l g.ladder
         s (fn [n] (. l n))
         dark (= mode :dark)
@@ -344,9 +344,9 @@
       (tset p k v))
     p))
 
-(fn grau-code [mode tone accent base]
+(fn gray-code [mode tone accent base]
   "Codefarben: die Syntaxtöne des Basisthemas bleiben, Hintergründe, Zeilennummern, Auswahl und Marke folgen der Leiter."
-  (let [g (. GRAU (.. mode "-" tone))
+  (let [g (. GRAY (.. mode "-" tone))
         l g.ladder
         a (accent-of mode tone accent)
         c {}]
@@ -1161,7 +1161,7 @@
   "Codefarben eines Themas: die des Basisthemas (Adwaita-Fassung, sonst Grauleiter) mit den Einträgen von given (`:code`
   an `use`). Setzt given :number, aber kein :warning, nimmt die Warnung den Ton dieser Zahl; sonst bliebe die
   Warnfarbe des Themas neben einer fremden Zahlfarbe stehen."
-  (let [code (merged (if legacy (. code-colors base-name) (grau-code mode tone accent (. code-colors base-name))) given)]
+  (let [code (merged (if legacy (. code-colors base-name) (gray-code mode tone accent (. code-colors base-name))) given)]
     (when (and given given.number (= nil given.warning))
       (tset code :warning given.number))
     code))
@@ -1195,7 +1195,7 @@
   Das Thema einer Anwendung als Ganzes: Alles steht in diesem einen Aufruf und hängt von keinem anderen ab.
     :palette  Farben (sRGB-Hexzahlen) nach den Vorgaben des Themas, mit den Schlüsseln der Paletten (`:window :view :panel
               :panel-view :headerbar :toolbar :statusbar :card :popover :button :entry :border :accent :accent-text
-              :accent-soft :accent-mark :dim :window-text …`, siehe `grau-palette` und `palettes`); die Rollen werden
+              :accent-soft :accent-mark :dim :window-text …`, siehe `gray-palette` und `palettes`); die Rollen werden
               daraus gebaut, Hover und gedrückt als Nachbarstufe oder Mischung der neuen Farbe.
     :code  Codefarben des Skripteditors nach den Vorgaben (Schlüssel wie `code-colors`).
     :skin  Formwerte nach den Vorgaben (`SKIN`: `:button-radius :card-radius :window-radius :menu-radius :row-radius
@@ -1227,7 +1227,7 @@
         _r (apply-corners round)
         _l (set legacy-loaded legacy)
         _st (set standard-loaded (and (not legacy) (not (and options options.skin))))
-        palette (merged (if legacy (. palettes base-name) (grau-palette mode tone accent (. palettes base-name)))
+        palette (merged (if legacy (. palettes base-name) (gray-palette mode tone accent (. palettes base-name)))
                         (and options options.palette))
         code (code-table legacy base-name mode tone accent (and options options.code))]
     ;; Symbole: eine Datei je Symbol für jedes Thema; das Thema setzt die Stufen 70 %/40 % der Datei (hell stärker,
@@ -1420,7 +1420,7 @@
       (set loaded-name (or name :dark))
       fonts)))
 
-{: use : pixel-size : SKIN : LEGACY-METRICS : linear : cell-index : code-colors : code-table : GRAU : ACCENTS : ACCENT-NAMES : TONE-NAMES : SIGNALS
+{: use : pixel-size : SKIN : LEGACY-METRICS : linear : cell-index : code-colors : code-table : GRAY : ACCENTS : ACCENT-NAMES : TONE-NAMES : SIGNALS
  : DEFAULT-ACCENT : accent-of
  ;; Mitschrift der Stilwerte (der Editor liest sie); sie ändert kein Bild.
  : value-of : name-of : names

@@ -1331,17 +1331,17 @@
                      button))]
         (set record.arrange-button (make parts.arrange (t :w.graph.arrange) "grid" (.. prefix ".arrange")))
         (set record.fit-button (make parts.fit (t :w.graph.fit) "fit-all" (.. prefix ".fit")))
-        ;; Namen für Befehlskanal und Drehbücher (`#knotenflaeche.anordnen`, `#knotenflaeche.einpassen`): Die
+        ;; Namen für Befehlskanal und Drehbücher (`#graph-canvas.arrange`, `#graph-canvas.fit`): Die
         ;; Symbolknöpfe tragen keinen Text mehr, über den ein Klick sie fände.
-        (ui.note-name record.arrange-button.root "knotenflaeche.anordnen")
-        (ui.note-name record.fit-button.root "knotenflaeche.einpassen")
+        (ui.note-name record.arrange-button.root "graph-canvas.arrange")
+        (ui.note-name record.fit-button.root "graph-canvas.fit")
         (when add-width
           (set record.add-button (window-bar.flat-style
                                   (basic.button {:parent root :rect parts.add :text opts.add-label
                                                  :symbol opts.add-symbol
                                                  :symbol-size (and opts.add-symbol (metrics.get :icon-size))
                                                  :on-click (.. prefix ".add")})))
-          (ui.note-name record.add-button.root "knotenflaeche.hinzufuegen")
+          (ui.note-name record.add-button.root "graph-canvas.add")
           (set record.bridge-add (.. prefix ".add"))
           (table.insert record.bridges record.bridge-add))
         (when raster?
@@ -1349,8 +1349,8 @@
           (set record.align-button (make parts.align (t :w.graph.align) "xy-point" (.. prefix ".align")))
           ;; Ein Befehl, kein Schalter: Fadenkreuz statt Rastersymbol (das läse sich wie „Raster zeigen“), Hinweis sagt was.
           (when (symbol-bar?) (basic.hint record.align-button (t :w.graph.align_hint)))
-          (ui.note-name record.raster-button.root "knotenflaeche.raster")
-          (ui.note-name record.align-button.root "knotenflaeche.ausrichten")
+          (ui.note-name record.raster-button.root "graph-canvas.raster")
+          (ui.note-name record.align-button.root "graph-canvas.align")
           (set record.bridge-raster (.. prefix ".raster"))
           (set record.bridge-align (.. prefix ".align"))
           (table.insert record.bridges record.bridge-raster)

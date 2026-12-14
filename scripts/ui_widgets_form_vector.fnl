@@ -44,7 +44,7 @@
 (fn next-prefix []
   (let [state (store)]
     (set state.counter (+ state.counter 1))
-    (.. "vektor-" state.counter)))
+    (.. "vector-" state.counter)))
 
 (fn unit-scale []
   (if (= (engine.ui-units) :dp) (engine.ui-scale) 1))
@@ -214,12 +214,12 @@
     (var cursor x)
     (for [index 1 count]
       (let [slot (component-width w count index gap letter-width)
-            letter-id (.. prefix ".achse" index)
+            letter-id (.. prefix ".axis" index)
             group-id (.. prefix ".group" index)
-            field-id (.. prefix ".feld" index)
+            field-id (.. prefix ".field" index)
             background-id (.. prefix ".background" index)
             frame-id (.. prefix ".frame" index)
-            mark-id (.. prefix ".marke" index)
+            mark-id (.. prefix ".mark" index)
             field-x (+ cursor letter-width (metrics.get :gap-small))
             field-w (math.max 1 (- slot letter-width (metrics.get :gap-small)))
             mark-width (metrics.get :axis-mark-width)
@@ -238,7 +238,7 @@
                                :margin [inset 0 inset 0] :size (or opts.size (metrics.get :font-body))
                                :font opts.font :align-y :center :pointer (value-pointer false)
                                :text-edit {:max-length 32 :drag-select false
-                                           :on-submit (.. prefix ".kommt" index)}}]
+                                           :on-submit (.. prefix ".submitted" index)}}]
                        [:box {:id frame-id :style :vector-entry :hidden true :pointer {:ignore true}}]])
         (set cursor (+ cursor slot gap))))
     (let [root (ui.build-under description {:parent opts.parent :ids ids :routes (form.routes-under opts.parent)})
@@ -253,11 +253,11 @@
                   :enabled (not= opts.enabled false)
                   ;; Fokusziel nach einem Zug, wenn außerhalb nie ein Nicht-Textfeld den Fokus hatte.
                   :focus-fallback opts.focus-fallback}]
-      (set record.field (. ids (.. prefix ".feld" 1)))
+      (set record.field (. ids (.. prefix ".field" 1)))
       (for [index 1 count]
-        (table.insert record.fields (. ids (.. prefix ".feld" index)))
-        (table.insert record.letters (. ids (.. prefix ".achse" index)))
-        (table.insert record.marks (. ids (.. prefix ".marke" index)))
+        (table.insert record.fields (. ids (.. prefix ".field" index)))
+        (table.insert record.letters (. ids (.. prefix ".axis" index)))
+        (table.insert record.marks (. ids (.. prefix ".mark" index)))
         (table.insert record.groups (. ids (.. prefix ".group" index)))
         ;; Jede Komponente schneidet ab, sonst ragte ein langer Wert in einem schmalen Feld in das Feld daneben.
         (engine.set-element-clip (. ids (.. prefix ".group" index)) true)
@@ -269,7 +269,7 @@
         (table.insert record.typed false)
         (table.insert record.hovered false)
         (table.insert record.subrecords {:frame (. ids (.. prefix ".frame" index))
-                                         :field (. ids (.. prefix ".feld" index))
+                                         :field (. ids (.. prefix ".field" index))
                                          :frame-on false}))
       (each [index frame (ipairs record.frames)]
         (engine.set-element-style-property frame 0 0 0 0 0)
@@ -284,7 +284,7 @@
   (let [callbacks record.callbacks]
     (when callbacks
       (for [index 1 record.count]
-        (tset callbacks (.. record.prefix ".kommt" index) nil)))))
+        (tset callbacks (.. record.prefix ".submitted" index) nil)))))
 
 (fn remove [record]
   "Entfernt ein Vektorfeld samt Elementen und Eintrag."
@@ -348,7 +348,7 @@
   (when (and callbacks (not= record.callbacks callbacks))
     (set record.callbacks callbacks)
     (for [index 1 record.count]
-      (tset callbacks (.. record.prefix ".kommt" index)
+      (tset callbacks (.. record.prefix ".submitted" index)
             (fn [_id _text]
               (commit record index callbacks true)
               (when (= (engine.focused-element) (. record.fields index)) (select-component record index)))))))

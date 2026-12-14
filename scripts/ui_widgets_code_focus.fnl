@@ -44,7 +44,7 @@
 (fn next-prefix []
   (let [state (store)]
     (set state.counter (+ state.counter 1))
-    (.. "fokus-" state.counter)))
+    (.. "focus-" state.counter)))
 
 (fn inside? [element root]
   (var current element)

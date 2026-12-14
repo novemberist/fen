@@ -161,12 +161,12 @@
   (let [document reading.document
         word (bare-word (. tokens 1))
         given (and (. tokens 2) (bare-word (. tokens 2)))
-        fassung (and given (given:find "^%d+$") (tonumber given))]
+        file-version (and given (given:find "^%d+$") (tonumber given))]
     (when (not= word "animgraph") (fail reading :head_expected))
-    (when (not fassung) (fail reading :head_version))
-    (when (or (< fassung 1) (> fassung version)) (fail reading :head_unknown {:given given :max version}))
+    (when (not file-version) (fail reading :head_version))
+    (when (or (< file-version 1) (> file-version version)) (fail reading :head_unknown {:given given :max version}))
     (when (. tokens 3) (fail reading :head_extra))
-    (set document.version fassung)
+    (set document.version file-version)
     (set line.kind :head)))
 
 (fn take-name [reading line what]

@@ -69,16 +69,16 @@ program images_check
 
     ! Bildformate: nur PNG und JPEG (und eigene Mipketten), erkannt am Inhalt; jedes andere Format lehnt die Engine
     ! ab, bevor SDL3_image es sieht.
-    image = decode_bytes("gitter.tga", grid_png(4, 2, 4))
+    image = decode_bytes("grid.tga", grid_png(4, 2, 4))
     call check("PNG unter .tga am Inhalt erkannt und gelesen", image%valid() .and. image%width == 4)
     call image%release()
-    image = decode_bytes("klein.tga", tga_bytes())
+    image = decode_bytes("small.tga", tga_bytes())
     call check("TGA unter .tga abgelehnt", .not. image%valid())
-    image = decode_bytes("klein.bmp", bytes_of(BMP))
+    image = decode_bytes("small.bmp", bytes_of(BMP))
     call check("BMP unter .bmp abgelehnt", .not. image%valid())
-    image = decode_bytes("klein.png", bytes_of(GIF))
+    image = decode_bytes("small.png", bytes_of(GIF))
     call check("GIF unter .png abgelehnt", .not. image%valid())
-    image = decode_bytes("leer.png", [integer(c_int8_t) ::])
+    image = decode_bytes("empty.png", [integer(c_int8_t) ::])
     call check("keine Bytes: abgelehnt", .not. image%valid())
 
     if (failures == 0) then

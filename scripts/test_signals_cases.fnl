@@ -623,7 +623,7 @@
                 (cd.step-countdowns list (/ 1 60) 0.5)))
         build (fn []
                 (let [list (cd.countdown-list (fn [key data list] (table.insert ticks (.. key "@" list.tick ":" data.n))))]
-                  (cd.countdown list "tor" 0.7 {:n 1})
+                  (cd.countdown list "gate" 0.7 {:n 1})
                   (cd.countdown list 4 0.2 {:n 2} 1)
                   (cd.countdown list :lamp 0.3 {:n 3})
                   (cd.countdown list :fn 5 (fn []))
@@ -634,8 +634,8 @@
       (for [i (length ticks) 1 -1] (tset ticks i nil))
       (let [first (build)]
         (run first 10)
-        (let [(stand lost) (cd.capture-countdowns first)
-              text (saves.encode stand 1)
+        (let [(snapshot lost) (cd.capture-countdowns first)
+              text (saves.encode snapshot 1)
               second (cd.countdown-list first.on-expire)]
           (check "Eintrag mit Funktion in den Daten fehlt im Stand" (= lost 1))
           (let [(ok skipped) (cd.restore-countdowns second (saves.decode text))]

@@ -20,7 +20,7 @@ end, function()
   if not layer_list then
     local ok, names = pcall(require, "_layer_names")
     if not ok then error("automatische Importe: _layer_names.lua fehlt im Paket", 0) end
-    layer_list = {names = names, ambiguous = {}, signature = "paket"}
+    layer_list = {names = names, ambiguous = {}, signature = "package"}
   end
   return layer_list
 end)

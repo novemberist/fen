@@ -93,7 +93,7 @@ program vorbis_check
         call broken%open(bytes, error)
         call check("ohne die Kennung vorbis auch nicht", .not. broken%ready .and. len(error) > 0)
     end if
-    call broken%open_file("test/reference/gibt_es_nicht.ogg", error)
+    call broken%open_file("test/reference/does_not_exist.ogg", error)
     call check("eine fehlende Datei wird gemeldet", .not. broken%ready .and. len(error) > 0)
     call broken%open_file("assets/fonts/AdwaitaSans-Regular.ttf", error)
     call check("eine Schrift ist kein Ton", .not. broken%ready .and. len(error) > 0)

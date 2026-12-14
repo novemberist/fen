@@ -22,7 +22,7 @@ program vehicle_check
     logical :: alive(N)
     integer :: failures, car, i
     integer, parameter :: TRACED = 90
-    real(c_float) :: stand(VEHICLE_STATE_FLOATS), other(VEHICLE_STATE_FLOATS), bad(VEHICLE_STATE_FLOATS)
+    real(c_float) :: snapshot(VEHICLE_STATE_FLOATS), other(VEHICLE_STATE_FLOATS), bad(VEHICLE_STATE_FLOATS)
     real(c_float) :: body(13), course(17, TRACED), now(17)
     integer :: stated, apart
 
@@ -89,13 +89,13 @@ program vehicle_check
     world%vehicles(car)%throttle = 0.6_c_float
     world%vehicles(car)%steer = 0.3_c_float
     call run(121)
-    call world%vehicle_state(car, stand, stated)
+    call world%vehicle_state(car, snapshot, stated)
     body = [px(2), py(2), pz(2), world%velocity_x(2), world%velocity_y(2), world%velocity_z(2), world%spin(:, 2), &
             world%angular(:, 2)]
     call check("der Stand nennt Fassung, vier Räder, Gas, Lenkung und Bremse und je Rad drei Zahlen", stated == 18 &
-               .and. stand(1) == 1.0_c_float .and. stand(2) == 4.0_c_float .and. stand(3) == 0.6_c_float &
-               .and. stand(4) == 0.3_c_float .and. stand(5) == 0.0_c_float .and. stand(7) == world%vehicles(car)%roll(1) &
-               .and. stand(7) > 0.0_c_float .and. all(stand(19:) == 0.0_c_float))
+               .and. snapshot(1) == 1.0_c_float .and. snapshot(2) == 4.0_c_float .and. snapshot(3) == 0.6_c_float &
+               .and. snapshot(4) == 0.3_c_float .and. snapshot(5) == 0.0_c_float .and. snapshot(7) == world%vehicles(car)%roll(1) &
+               .and. snapshot(7) > 0.0_c_float .and. all(snapshot(19:) == 0.0_c_float))
     do i = 1, TRACED
         call world%step(px, py, pz, scale, alive, DT)
         course(:, i) = followed()
@@ -113,9 +113,9 @@ program vehicle_check
     world%spin(:, 2) = body(7:10)
     world%previous_spin(:, 2) = body(7:10)
     world%angular(:, 2) = body(11:13)
-    call check("der Stand lässt sich zurücksetzen", world%restore_vehicle(car, stand))
+    call check("der Stand lässt sich zurücksetzen", world%restore_vehicle(car, snapshot))
     call world%vehicle_state(car, other, stated)
-    call check("danach liest sich derselbe Stand", stated == 18 .and. all(other == stand))
+    call check("danach liest sich derselbe Stand", stated == 18 .and. all(other == snapshot))
     apart = 0
     do i = 1, TRACED
         call world%step(px, py, pz, scale, alive, DT)
@@ -124,28 +124,28 @@ program vehicle_check
     end do
     call check("nach dem Zurücksetzen ist der Verlauf 90 Schritte lang bitgleich (1530 Zahlen)", apart == 0)
     ! Was nicht passt, ändert nichts: andere Zahl von Rädern, andere Fassung, zu kurz, eine Zahl, die keine ist.
-    call world%vehicle_state(car, stand, stated)
-    bad = stand
+    call world%vehicle_state(car, snapshot, stated)
+    bad = snapshot
     bad(2) = 3.0_c_float
     call check("ein Stand für drei Räder wird abgelehnt", .not. world%restore_vehicle(car, bad))
-    bad = stand
+    bad = snapshot
     bad(1) = 9.0_c_float
     call check("eine andere Fassung wird abgelehnt", .not. world%restore_vehicle(car, bad))
-    call check("eine zu kurze Reihe wird abgelehnt", .not. world%restore_vehicle(car, stand(:17)) &
-               .and. .not. world%restore_vehicle(car, stand(:3)))
-    bad = stand
+    call check("eine zu kurze Reihe wird abgelehnt", .not. world%restore_vehicle(car, snapshot(:17)) &
+               .and. .not. world%restore_vehicle(car, snapshot(:3)))
+    bad = snapshot
     bad(8) = ieee_value(1.0_c_float, ieee_quiet_nan)
     call check("eine Zahl, die keine ist, wird abgelehnt", .not. world%restore_vehicle(car, bad))
-    bad = stand
+    bad = snapshot
     bad(4) = huge(1.0_c_float)
     call check("eine riesige Zahl wird abgelehnt", .not. world%restore_vehicle(car, bad))
-    call check("ein Fahrzeug, das es nicht gibt, hat keinen Stand", .not. world%restore_vehicle(car + 1, stand) &
-               .and. .not. world%restore_vehicle(0, stand))
+    call check("ein Fahrzeug, das es nicht gibt, hat keinen Stand", .not. world%restore_vehicle(car + 1, snapshot) &
+               .and. .not. world%restore_vehicle(0, snapshot))
     call world%vehicle_state(car, other, stated)
-    call check("abgelehnte Stände haben nichts geändert", all(other == stand))
+    call check("abgelehnte Stände haben nichts geändert", all(other == snapshot))
     call world%vehicle_state(car + 1, other, stated)
     call check("vehicle_state liefert für ein fehlendes Fahrzeug nichts", stated == 0 .and. all(other == 0.0_c_float))
-    bad = stand
+    bad = snapshot
     bad(3) = 7.0_c_float
     bad(5) = -2.0_c_float
     bad(8) = 5.0_c_float

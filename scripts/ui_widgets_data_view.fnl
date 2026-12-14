@@ -53,7 +53,7 @@
 (fn next-prefix [kind]
   (let [state (store)]
     (set state.counter (+ state.counter 1))
-    (.. (tostring (or kind :daten)) "-" state.counter)))
+    (.. (tostring (or kind :data)) "-" state.counter)))
 
 (fn unit-scale []
   (if (= (engine.ui-units) :dp) (engine.ui-scale) 1))
@@ -138,24 +138,24 @@
                    :pointer {:hit true :drag view.drag :drop view.drop :cursor (if view.drag :pointer :default)}
                    :hidden true}]]
     (when view.indent
-      (table.insert row [:box {:id (.. prefix ".r" index ".einzug") :width 0
+      (table.insert row [:box {:id (.. prefix ".r" index ".indent") :width 0
                                :height view.row-height :pointer {:ignore true}}]))
     (when view.twisty
       ;; Mit :twisty-symbol das Symbol der Winkelfamilie (chevron-right/chevron-down), sonst ein
       ;; Textdreieck.
       (table.insert row (if view.twisty-symbol
-                            [:box {:id (.. prefix ".r" index ".pfeil") :width (metrics.get :tree-twisty-width)
+                            [:box {:id (.. prefix ".r" index ".twisty") :width (metrics.get :tree-twisty-width)
                                    :height (metrics.get :icon-size) :symbol "chevron-fine-right"
                                    :symbol-size (metrics.get :fold-symbol) :style :symbol-on-fill
                                    :pointer {:ignore true}}]
-                            [:text {:id (.. prefix ".r" index ".pfeil") :text "▶" :width (metrics.get :tree-twisty-width) :height view.row-height
+                            [:text {:id (.. prefix ".r" index ".twisty") :text "▶" :width (metrics.get :tree-twisty-width) :height view.row-height
                                     :style :table-row :font view.font :size view.size :padding 0
                                     :align-y :center :pointer {:ignore true}}])))
     (when view.icon
       (table.insert row [:box {:id (.. prefix ".r" index ".symbol") :width (metrics.get :tree-twisty-width) :height (metrics.get :icon-size)
                                :symbol "file" :symbol-size (metrics.get :icon-size) :style :symbol-on-fill :pointer {:ignore true}}]))
     (when view.swatch
-      (table.insert row [:box {:id (.. prefix ".r" index ".farbe") :width (metrics.get :icon-size-small) :height (metrics.get :icon-size-small)
+      (table.insert row [:box {:id (.. prefix ".r" index ".swatch") :width (metrics.get :icon-size-small) :height (metrics.get :icon-size-small)
                                :pointer {:ignore true}}]))
     (if view.hit-role
         ;; Eine Textspalte in drei Teilen ohne Abstand (vor dem Treffer, Treffer auf der Fläche der
@@ -181,7 +181,7 @@
     (when (or view.mark (> view.toggle-count 0))
       (table.insert row [:spacer {:grow 1}]))
     (when view.mark
-      (table.insert row [:box {:id (.. prefix ".r" index ".marke") :width (metrics.get :icon-size) :height (metrics.get :icon-size)
+      (table.insert row [:box {:id (.. prefix ".r" index ".mark") :width (metrics.get :icon-size) :height (metrics.get :icon-size)
                                :symbol "star" :symbol-size (metrics.get :icon-size-small) :style :symbol-on-fill
                                :pointer {:ignore true}}]))
     ;; Umschalter am rechten Rand (etwa Auge und Schloss des Szenenbaums). Der Kasten nimmt den Treffer und
@@ -202,11 +202,11 @@
   (let [parts []
         texts []
         record {:index index :box (. ids (.. prefix ".r" index))
-                :indent (. ids (.. prefix ".r" index ".einzug"))
-                :twisty (. ids (.. prefix ".r" index ".pfeil"))
+                :indent (. ids (.. prefix ".r" index ".indent"))
+                :twisty (. ids (.. prefix ".r" index ".twisty"))
                 :icon (. ids (.. prefix ".r" index ".symbol"))
-                :swatch (. ids (.. prefix ".r" index ".farbe"))
-                :mark (. ids (.. prefix ".r" index ".marke"))
+                :swatch (. ids (.. prefix ".r" index ".swatch"))
+                :mark (. ids (.. prefix ".r" index ".mark"))
                 :row 0}]
     (for [column 1 view.column-count]
       (let [id (. ids (.. prefix ".r" index ".c" column))]
@@ -1004,19 +1004,19 @@
     (when view.header
       (for [column 1 view.column-count]
         (table.insert view.header-texts (. ids (.. prefix ".header" column)))))
-    (ui.build-under [:box {:id (.. prefix ".sicht") :layout :scroll :style :panel
+    (ui.build-under [:box {:id (.. prefix ".viewport") :layout :scroll :style :panel
                             :pointer {:hit true :wheel true} :focusable true :takes-arrows true}]
                      {:parent view.root :ids ids})
-    (set view.viewport (. ids (.. prefix ".sicht")))
+    (set view.viewport (. ids (.. prefix ".viewport")))
     (ui.build-under [:free {:id (.. prefix ".content")}] {:parent view.viewport :ids ids})
     (set view.content (. ids (.. prefix ".content")))
-    (ui.build-under [:box {:id (.. prefix ".spur") :style :scrollbar-track :pointer {:hit true}}]
+    (ui.build-under [:box {:id (.. prefix ".track") :style :scrollbar-track :pointer {:hit true}}]
                      {:parent view.root :ids ids})
-    (set view.track (. ids (.. prefix ".spur")))
-    (ui.build-under [:box {:id (.. prefix ".griff") :style :scrollbar-thumb
+    (set view.track (. ids (.. prefix ".track")))
+    (ui.build-under [:box {:id (.. prefix ".thumb") :style :scrollbar-thumb
                             :pointer {:hit true :drag true}}]
                      {:parent view.root :ids ids})
-    (set view.thumb (. ids (.. prefix ".griff")))
+    (set view.thumb (. ids (.. prefix ".thumb")))
     (ui.build-under [:box {:id (.. prefix ".frame") :style :entry :hidden true
                             :pointer {:ignore true}}]
                      {:parent view.root :ids ids})

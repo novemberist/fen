@@ -4,7 +4,7 @@
 ;; schließt und gibt den Fokus zurück; Tippen filtert im nächsten Schritt.
 ;;
 ;;   (local search (require :ui_widgets_search_menu))
-;;   (search.open {:anchor ids.knopf :area [1280 720] :items [{:id "neu" :label "Neu"}]
+;;   (search.open {:anchor ids.button :area [1280 720] :items [{:id "new" :label "Neu"}]
 ;;                 :font fonts.body :on-action "palette-aktion"})
 ;;
 ;; Die Zeilen stehen wie im Menüpanel in Flächenkoordinaten (eigenes Zeilenfenster statt nativem Rollbereich, wie im

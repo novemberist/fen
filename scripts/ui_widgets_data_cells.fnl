@@ -29,7 +29,7 @@
 (fn next-prefix []
   (let [state (store)]
     (set state.counter (+ state.counter 1))
-    (.. "zellen-" state.counter)))
+    (.. "cells-" state.counter)))
 
 (fn top-root [element]
   (var current element)
@@ -266,7 +266,7 @@
         ids {}
         columns (or opts.columns 64)
         rows (or opts.rows 512)
-        description [:cells {:id (.. prefix ".gitter") :rect [x y w h]
+        description [:cells {:id (.. prefix ".grid") :rect [x y w h]
                              :cell-columns columns :cell-rows rows
                              :column-chars (or opts.column-chars 3) :column-gap 0
                              :font opts.font :size (or opts.size (metrics.get :font-mono))
@@ -275,7 +275,7 @@
     (when opts.color (tset (. description 2) :color opts.color))
     (ensure-watches opts.parent)
     (ui.build-under description {:parent opts.parent :ids ids})
-    (let [record {:id (. ids (.. prefix ".gitter")) :prefix prefix :columns columns :rows rows
+    (let [record {:id (. ids (.. prefix ".grid")) :prefix prefix :columns columns :rows rows
                   :font opts.font :size (or opts.size (metrics.get :font-mono)) :height opts.row-height
                   :fore (or opts.fore DEFAULT-FORE)
                   :back (or opts.back DEFAULT-BACK) :follow (not= opts.follow false)

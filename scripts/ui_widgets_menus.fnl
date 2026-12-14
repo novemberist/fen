@@ -7,7 +7,7 @@
 ;;   (local menus (require :ui_widgets_menus))
 ;;   (local leiste (menus.bar {:root root :routes routes :root-name :main :parent root
 ;;                             :rect [40 40 600 34] :font fonts.body :size 13 :on-action "menue-aktion"
-;;                             :items [{:label "Datei" :items [{:id "neu" :label "Neu" :shortcut "Strg+N"}]}]}))
+;;                             :items [{:label "Datei" :items [{:id "new" :label "Neu" :shortcut "Strg+N"}]}]}))
 ;;   (menus.button {:root root :routes routes :root-name :main :parent root :rect [40 100 140 34]
 ;;                  :text "Optionen" :items [...] :font fonts.body :on-action "menue-aktion"})
 ;;   (menus.context {:point [300 300] :items [...] :area [1280 720] :font fonts.body :on-action "menue-aktion"})
@@ -452,7 +452,7 @@
   "Menüknopf: Knopf mit Pfeil öffnet das Menü unten oder oben. options: :root :routes :root-name :parent
   :rect :text :items :font :size :area :on-action."
   (let [opts (or options {})
-        name (or opts.name (.. "knopf-" (tostring (next-counter))))
+        name (or opts.name (.. "button-" (tostring (next-counter))))
         prefix (.. name "-" (tostring (next-counter)))
         description (button-description {:prefix prefix :rect (or opts.rect [0 0 140 34])
                                          :text opts.text :font opts.font :size opts.size})

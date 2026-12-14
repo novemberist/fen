@@ -66,13 +66,13 @@
                  (let [column (. columns i)]
                    (or column.label column.key (t :w.data.column {:n i}))))
         header (or opts.header labels)]
-    (data.create (merge opts {:kind :tabelle :columns columns :header header
+    (data.create (merge opts {:kind :table :columns columns :header header
                               :rows (when opts.rows (table-rows columns opts.rows))
                               :icon (= opts.icon true)}))))
 
 (fn set-rows [view rows]
   "Neuer Inhalt; bei einer Tabelle werden die Zellen aus den Spalten ergänzt."
-  (if (= view.kind :tabelle)
+  (if (= view.kind :table)
       (data.set-rows view (table-rows view.columns rows))
       (data.set-rows view rows)))
 

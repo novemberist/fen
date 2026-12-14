@@ -32,7 +32,7 @@ program model_rules_check
 
     failures = 0
     do k = 1, size(SWITCHES)
-        call check(rules%get('unbekannt', SWITCHES(k)) == 0, 'Vorgabe ohne Eintrag')
+        call check(rules%get('unknown', SWITCHES(k)) == 0, 'Vorgabe ohne Eintrag')
         do value = -1, 4
             chosen = 0
             if (value >= 0 .and. value <= 3) chosen = EXPECTED(value, k)
@@ -87,7 +87,7 @@ program model_rules_check
         end do
     end do
 
-    long_path = repeat('langer-pfad/', 512)//'modell.glb#mesh12345'
+    long_path = repeat('long-path/', 512)//'model.glb#mesh12345'
     ok = rules%set(long_path, RULE_UV_INPUTS, 1, .false.)
     call check(ok .and. rules%get(long_path, RULE_UV_INPUTS) == 1, 'kein festes Pfadlängenlimit')
     ok = rules%set('', RULE_UV_INPUTS, 1, .false.)
@@ -95,10 +95,10 @@ program model_rules_check
     ok = rules%set('p ', RULE_UV_INPUTS, 0, .false.)
     call check(ok .and. rules%get('p', RULE_UV_INPUTS) == 1, 'Leerzeichen am Pfadende unterscheiden')
     do k = 1, size(SWITCHES)
-        ok = rules%set('grenze', SWITCHES(k), huge(1), .false.)
-        call check(ok .and. rules%get('grenze', SWITCHES(k)) == 0, 'größter Integer wird Vorgabe')
-        ok = rules%set('grenze', SWITCHES(k), -huge(1)-1, .false.)
-        call check(ok .and. rules%get('grenze', SWITCHES(k)) == 0, 'kleinster Integer wird Vorgabe')
+        ok = rules%set('limit', SWITCHES(k), huge(1), .false.)
+        call check(ok .and. rules%get('limit', SWITCHES(k)) == 0, 'größter Integer wird Vorgabe')
+        ok = rules%set('limit', SWITCHES(k), -huge(1)-1, .false.)
+        call check(ok .and. rules%get('limit', SWITCHES(k)) == 0, 'kleinster Integer wird Vorgabe')
     end do
     ok = rules%set('p', 0, 1, .false., message)
     call check(.not. ok .and. len(message) == 0, 'Art unter Grenze ohne Tabellenzugriff')
@@ -106,7 +106,7 @@ program model_rules_check
     call check(.not. ok .and. len(message) == 0, 'Art über Grenze ohne Tabellenzugriff')
     call check(rules%get('p', 0) == 0, 'Lesen ungültiger Art')
     call check(rules%get('p', MODEL_RULE_KINDS+1) == 0, 'Lesen oberhalb Artengrenze')
-    ok = independent%set('noch-nicht-geladen', RULE_FULL_MATERIALS, 0, .true., message)
+    ok = independent%set('not-yet-loaded', RULE_FULL_MATERIALS, 0, .true., message)
     call check(ok .and. len(message) == 0, 'geladen ohne Angabe mit Vorgabe wiederholbar')
     ok = independent%set('p', RULE_HANDEDNESS, 1, .true., message)
     call check(.not. ok .and. message == trim(NOTICES(2)), 'geladen ohne Eintrag weist Änderung ab')
@@ -138,7 +138,7 @@ contains
         call candidate%remove('p', '')
         call check(entries%effective('p', 'Holz') == 2, 'Kandidatenfehler verändert Original nicht')
         call check(candidate%effective('p', 'Holz') == 0, 'Kandidat besitzt eigenen Index')
-        call entries%remove('nie', '')
+        call entries%remove('never', '')
         call check(entries%effective('p', 'Stein') == 1, 'fehlende Rücknahme bleibt wirkungslos')
         call check(entries%exact('p ', 'Stein  ') == 1, 'Fortran-Endleerzeichen wie bisher')
         call entries%clear()
@@ -204,7 +204,7 @@ contains
 
         dependent%image = ''
         do i = 1, 256
-            write(name, '(a,i0)') 'regel-', i
+            write(name, '(a,i0)') 'rule-', i
             accepted = heights%set(trim(name), '', .false., .false., assignment)
             call check(accepted, 'Höhenregister: 256 Sperren')
             accepted = parallax%set(trim(name), '', .false., .false., settings)
@@ -214,38 +214,38 @@ contains
             accepted = programs%set_dependent(trim(name), '', .false., dependent, error)
             call check(accepted, 'Abhängigkeitsregister: 256 Sperren')
         end do
-        call check(.not. heights%set('voll', '', .false., .false., assignment), '257. Höhenregel abgewiesen')
-        call check(.not. parallax%set('voll', '', .false., .false., settings), '257. Parallaxregel abgewiesen')
-        call check(.not. programs%set('voll', '', 0, .false., uv, error), '257. UV-Regel abgewiesen')
+        call check(.not. heights%set('full', '', .false., .false., assignment), '257. Höhenregel abgewiesen')
+        call check(.not. parallax%set('full', '', .false., .false., settings), '257. Parallaxregel abgewiesen')
+        call check(.not. programs%set('full', '', 0, .false., uv, error), '257. UV-Regel abgewiesen')
         call check(error == 'UV-Programm: Vorrat von 256 Regeln erschöpft.', 'UV-Grenzmeldung unverändert')
-        call check(.not. programs%set_dependent('voll', '', .false., dependent, error), &
+        call check(.not. programs%set_dependent('full', '', .false., dependent, error), &
             '257. Abhängigkeitsregel abgewiesen')
         call check(error == 'Abhängigkeitskarte: Vorrat von 256 Regeln erschöpft.', &
             'Abhängigkeits-Grenzmeldung unverändert')
-        accepted = heights%set('regel-128', '', .true., .false., assignment)
+        accepted = heights%set('rule-128', '', .true., .false., assignment)
         call check(accepted, 'Höhenregel entfernen bei vollem Vorrat')
-        accepted = heights%set('neu', 'Stein', .false., .false., assignment)
+        accepted = heights%set('new', 'Stein', .false., .false., assignment)
         call check(accepted, 'Höhenlücke wiederverwenden')
-        call heights%get('neu', 'Stein', assignment, found, enabled)
+        call heights%get('new', 'Stein', assignment, found, enabled)
         call check(found .and. .not. enabled, 'Höhensperre bleibt ausdrücklicher Satz')
         settings%min_steps = 6
-        accepted = parallax%set('regel-128', '', .false., .true., settings)
+        accepted = parallax%set('rule-128', '', .false., .true., settings)
         call check(accepted, 'Parallaxregel bei vollem Vorrat ersetzen')
-        call parallax%get('regel-128', 'Stein', settings, found, enabled)
+        call parallax%get('rule-128', 'Stein', settings, found, enabled)
         call check(found .and. enabled .and. settings%min_steps == 6, 'letzte Parallaxangabe ersetzt Satz')
         before = parallax%changes
         call parallax%destroy()
-        call parallax%get('regel-128', 'Stein', settings, found, enabled)
+        call parallax%get('rule-128', 'Stein', settings, found, enabled)
         call check(.not. found .and. parallax%changes > before, 'Parallaxabbau leert Regeln und meldet Änderung')
-        accepted = parallax%set('nach-abbau', '', .false., .true., settings)
+        accepted = parallax%set('after-teardown', '', .false., .true., settings)
         call check(accepted, 'Parallaxregister nach Abbau wieder benutzbar')
         call heights%destroy()
-        call heights%get('neu', 'Stein', assignment, found, enabled)
+        call heights%get('new', 'Stein', assignment, found, enabled)
         call check(.not. found, 'Höhenabbau leert auch Index')
         call programs%destroy()
-        call programs%get('regel-1', '', 0, uv, found)
+        call programs%get('rule-1', '', 0, uv, found)
         call check(.not. found, 'UV-Abbau leert auch Index')
-        call programs%get_dependent('regel-1', '', dependent, found)
+        call programs%get_dependent('rule-1', '', dependent, found)
         call check(.not. found, 'Abhängigkeitsabbau leert auch Index')
         call check(programs%rule_count() == 0 .and. programs%dependent_count() == 0, 'Abbau leert beide Register')
     end subroutine check_fixed_registries

@@ -38,8 +38,8 @@ def findings(text, names):
 def main():
     args = sys.argv[1:]
     if "--self-test" in args:
-        names = [re.compile(r"\bgeheimport\b")]
-        assert findings("ein geheimport hier", names) == ["geheimport"]
+        names = [re.compile(r"\bsecretport\b")]
+        assert findings("ein secretport hier", names) == ["secretport"]
         assert findings("Entscheidung des Nutzers vom 2026-01-01", []) == ["Entscheidung des Nutzers"]
         assert findings("Wunsch W17 umgesetzt", []) == ["Wunsch W17"]
         assert findings("Nutzer drücken Tasten", []) == []

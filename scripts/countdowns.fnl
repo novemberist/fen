@@ -254,17 +254,17 @@
           (set lost (+ lost 1))))
     (values {:version 1 :entries kept : lost} lost)))
 
-(fn restore-countdowns [list stand]
+(fn restore-countdowns [list saved]
   "Ersetzt alle Einträge durch die eines Stands aus capture-countdowns, in derselben Folge. Liefert wahr und die
   Liste der ausgelassenen Einträge (Text mit Stelle und Ursache) oder nil und die Ursache, wenn stand kein Stand
   ist; dann bleibt die Liste, wie sie war."
   (check-list list)
   (when list.stepping (fail "restore-countdowns während eines Schritts"))
-  (if (or (not= (type stand) :table) (not= stand.version 1) (not= (type stand.entries) :table))
+  (if (or (not= (type saved) :table) (not= saved.version 1) (not= (type saved.entries) :table))
       (values nil "restore-countdowns: kein Stand einer Countdown-Liste (Fassung 1)")
       (let [skipped []]
         (clear-countdowns list)
-        (each [position entry (ipairs stand.entries)]
+        (each [position entry (ipairs saved.entries)]
           (if (not= (type entry) :table) (table.insert skipped (.. "Eintrag " position ": kein Eintrag"))
               (not (scalar? entry.key)) (table.insert skipped (.. "Eintrag " position ": ohne Schlüssel"))
               (. list.index entry.key) (table.insert skipped (.. "Eintrag " position ": Schlüssel doppelt"))

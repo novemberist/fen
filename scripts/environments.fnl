@@ -807,7 +807,7 @@
                                  (copy-value (if (not= base nil) base (. record field.name)))])))))
     {:version 1 :path state.path :values items}))
 
-(fn stand-value-problem [field v]
+(fn saved-value-problem [field v]
   "Grund, warum v kein Wert des Felds in einem Spielstand ist, oder nil. Vollständig geprüft, bevor etwas an die
   Engine geht: einzelne Felder brauchen einen Einzelwert, Farben, Vektoren und Paare eine Liste genau ihrer Länge."
   (let [w (text.width field)]
@@ -822,19 +822,19 @@
                 (when (not= (type (. v i)) :number) (set why "kein Zahlenwert")))
               (or why (text.value-problem field (. v 1) (. v 2) (. v 3))))))))
 
-(fn restore [stand]
+(fn restore [saved]
   "Prüft einen gespeicherten Stand vollständig und übernimmt ihn als Schnitt (ohne Übergang). Liefert true, oder
   false; bei einem Fehler bleibt alles, wie es war. Legt nur beim Aufruf Tabellen an."
-  (if (not (and (= (type stand) :table) (= stand.version 1)
-                (or (= stand.path nil) (= (type stand.path) :string))
-                (= (type stand.values) :table)))
+  (if (not (and (= (type saved) :table) (= saved.version 1)
+                (or (= saved.path nil) (= (type saved.path) :string))
+                (= (type saved.values) :table)))
       false
       (let [loaded (text.defaults)
             previous (text.copy state.current)
             previous-from state.from previous-to state.to previous-progress state.progress
             previous-duration state.duration previous-path state.path]
         (var problem false)
-        (each [_ item (ipairs stand.values) &until problem]
+        (each [_ item (ipairs saved.values) &until problem]
           (if (not= (type item) :table)
               (set problem true)
               (let [entry-name (. item 1) field-name (. item 2) v (. item 3)
@@ -842,7 +842,7 @@
                     field (and entry (= (type field-name) :string) (. entry.by-name field-name))]
                 (if (not field)
                     (set problem true)
-                    (let [why (stand-value-problem field v)]
+                    (let [why (saved-value-problem field v)]
                       (if why
                           (set problem true)
                           (tset (. loaded entry-name) field-name (copy-value v))))))))
@@ -861,7 +861,7 @@
               (set state.from nil)
               (set state.to nil)
               (set state.progress 1)
-              (set state.path stand.path)
+              (set state.path saved.path)
               (copy-into state.current loaded)
               (let [(ok _why) (push-changed true)]
                 (if ok

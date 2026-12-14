@@ -32,7 +32,8 @@ fi
 # Installiert die Engine als schreibgeschützte Engine-Wurzel; Aufbau und Starter siehe unten.
 #   ./build.sh install [--prefix p] [--program datei]
 # Ohne --program baut es zuerst im Profil $PROFILE (Vorgabe hier dist); --program übernimmt ein schon gebautes Programm
-# dieses Checkouts (Profil dann wie $PROFILE angegeben) samt den übersetzten Skripten und Shadern, ohne zu bauen.
+# dieses Checkouts samt den übersetzten Skripten und Shadern, ohne zu bauen. Sein Profil kennt build.sh dann nur aus
+# einem ausdrücklich gesetzten $PROFILE; ohne heißt es in build/version „unbekannt“.
 # Ob ein Eintrag unter versions/ eine Fassung von install_engine ist: Name <Datum>-<Zeit>-<Commit>[-dirty][-PID],
 # Ordner (kein Verweis) mit build/version.
 own_version() {
@@ -45,7 +46,7 @@ own_stage() {
         && [ ! -L "$1" ]
 }
 install_engine() {
-    local prefix="${HOME:?}/.local/opt/fen" program= profile="${PROFILE:-dist}" commit name stage previous source
+    local prefix="${HOME:?}/.local/opt/fen" program= profile="${PROFILE:-dist}" commit name stage previous source shown
     while [ "$#" -gt 0 ]; do
         case "$1" in
             --prefix) prefix="${2:?--prefix erwartet ein Verzeichnis}"; shift 2 ;;
@@ -57,6 +58,11 @@ install_engine() {
     if [ -z "$program" ]; then
         PROFILE="$profile" ./build.sh
         program="$(PROFILE="$profile" FPM_COMMAND=run ./build.sh fen --runner echo | tail -1)"
+        shown="$profile"
+    elif [ -n "${PROFILE:-}" ]; then
+        shown="$profile"
+    else
+        shown=unbekannt
     fi
     [ -x "$program" ] || { echo "build.sh install: kein Programm $program" >&2; exit 1; }
     program="$(readlink -f "$program")"
@@ -123,7 +129,7 @@ install_engine() {
     { echo "Fennel (vendor/fennel.lua): MIT License"; echo
       sed -n 's/^-- SPDX-FileCopyrightText: /Copyright (c) /p' "$stage/vendor/fennel.lua" | head -1; echo
       sed -n '/^Permission is hereby granted/,/^SOFTWARE\.$/p' LICENSE.md; } > "$stage/vendor/fennel-LICENSE.txt"
-    printf 'Commit %s, Profil %s\n' "$commit" "$profile" > "$stage/build/version"
+    printf 'Commit %s, Profil %s\n' "$commit" "$shown" > "$stage/build/version"
     chmod -R a-w "$stage"
     mv -T "$stage" "$prefix/versions/$name"
     trap - EXIT
@@ -155,7 +161,7 @@ EOF
         chmod -R u+w "$source"
         rm -rf "$source"
     done
-    echo "Installiert: $prefix/versions/$name (Commit $commit, Profil $profile); Starter $prefix/bin/fen"
+    echo "Installiert: $prefix/versions/$name (Commit $commit, Profil $shown); Starter $prefix/bin/fen"
 }
 if [ "${1:-}" = install ]; then
     shift

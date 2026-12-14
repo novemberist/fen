@@ -25,7 +25,7 @@
 (fn next-prefix []
   (let [state (store)]
     (set state.counter (+ state.counter 1))
-    (.. "bildlauf-" state.counter)))
+    (.. "scroll-" state.counter)))
 
 (fn rect-of [id] (engine.element-rect id))
 

@@ -77,7 +77,7 @@
          (= (saves.encode a 1) (saves.encode b 1))))
 (let [(_ version) (round-trip 5)]
   (check "die Version des Spiels kommt mit zurück" (= version 7)))
-(check "die Kopfzeile nennt Format und Version" (= (: (saves.encode 1 12) :sub 1 16) "spielstand 1 12\n"))
+(check "die Kopfzeile nennt Format und Version" (= (: (saves.encode 1 12) :sub 1 14) "savegame 1 12\n"))
 
 ;; Was sich nicht speichern lässt.
 (check "Funktionen nicht" (fails-with "function" #(saves.encode {:f print})))
@@ -103,33 +103,33 @@
 (broken "kein Text" nil "kein Text")
 (broken "leer" "" "Kopfzeile")
 (broken "fremde Datei" "return os.exit(1)" "Kopfzeile")
-(broken "Lua-Code statt eines Werts" "spielstand 1 1\nos.exit(1)" "unerwartetes Zeichen")
-(broken "neueres Format" "spielstand 9 1\nn" "neuer")
-(broken "abgeschnitten in einer Liste" "spielstand 1 1\n[ #1 #2" "Ende der Datei")
-(broken "abgeschnitten in einem Text" "spielstand 1 1\n\"abc" "Text ohne Ende")
-(broken "falsche Zeichenfolge im Text" "spielstand 1 1\n\"a\\qb\"" "Zeichenfolge")
-(broken "Zeichen über 255" "spielstand 1 1\n\"\\999\"" "Zeichenfolge")
-(broken "Zahl in fremder Schreibweise" "spielstand 1 1\n#0x10" nil)
-(broken "Zahl ohne Ziffern" "spielstand 1 1\n#e" "keine Zahl")
-(broken "Tabelle als Schlüssel" "spielstand 1 1\n{ { } #1 }" "Schlüssel")
-(broken "Schlüssel doppelt" "spielstand 1 1\n{ \"a\" #1 \"a\" #2 }" "doppelt")
-(broken "Schlüssel nach nil doppelt" "spielstand 1 1\n{ \"a\" n \"a\" #2 }" "doppelt")
-(broken "Struct-Feld nach nil doppelt" "spielstand 1 1\n@SaveCoin{ \"value\" n \"value\" #2 }" "doppelt")
+(broken "Lua-Code statt eines Werts" "savegame 1 1\nos.exit(1)" "unerwartetes Zeichen")
+(broken "neueres Format" "savegame 9 1\nn" "neuer")
+(broken "abgeschnitten in einer Liste" "savegame 1 1\n[ #1 #2" "Ende der Datei")
+(broken "abgeschnitten in einem Text" "savegame 1 1\n\"abc" "Text ohne Ende")
+(broken "falsche Zeichenfolge im Text" "savegame 1 1\n\"a\\qb\"" "Zeichenfolge")
+(broken "Zeichen über 255" "savegame 1 1\n\"\\999\"" "Zeichenfolge")
+(broken "Zahl in fremder Schreibweise" "savegame 1 1\n#0x10" nil)
+(broken "Zahl ohne Ziffern" "savegame 1 1\n#e" "keine Zahl")
+(broken "Tabelle als Schlüssel" "savegame 1 1\n{ { } #1 }" "Schlüssel")
+(broken "Schlüssel doppelt" "savegame 1 1\n{ \"a\" #1 \"a\" #2 }" "doppelt")
+(broken "Schlüssel nach nil doppelt" "savegame 1 1\n{ \"a\" n \"a\" #2 }" "doppelt")
+(broken "Struct-Feld nach nil doppelt" "savegame 1 1\n@SaveCoin{ \"value\" n \"value\" #2 }" "doppelt")
 (check "einzelnes nil lässt den Schlüssel frei"
-       (let [(back version) (saves.decode "spielstand 1 1\n{ f n t #2 }")]
+       (let [(back version) (saves.decode "savegame 1 1\n{ f n t #2 }")]
          (and (= version 1) (= (. back false) nil) (= (. back true) 2))))
 (check "Entschlüsselung über mehrere Puffer"
        (let [text (: "ä\n\t\\\"\000" :rep 5000)]
          (= (round-trip text) text)))
 (broken "zu viele Werte in einer flachen Liste"
-        (.. "spielstand 1 1\n[" (string.rep " n" (* 8 1024 1024)) "]") "zu viele Werte (höchstens 8388608")
-(broken "unbekannter Typ" "spielstand 1 1\n@GibtEsNicht{ }" "unbekannter Typ")
-(broken "abstrakter Typ" "spielstand 1 1\n@Any{ }" "unbekannter Typ")
-(broken "eingebauter Typ" "spielstand 1 1\n@Number{ }" "unbekannter Typ")
-(broken "etwas hinter dem Wert" "spielstand 1 1\n#1 #2" "folgt noch")
-(broken "zu tief" (.. "spielstand 1 1\n" (string.rep "[" 5000) (string.rep "]" 5000)) "zu tief")
+        (.. "savegame 1 1\n[" (string.rep " n" (* 8 1024 1024)) "]") "zu viele Werte (höchstens 8388608")
+(broken "unbekannter Typ" "savegame 1 1\n@NoSuchType{ }" "unbekannter Typ")
+(broken "abstrakter Typ" "savegame 1 1\n@Any{ }" "unbekannter Typ")
+(broken "eingebauter Typ" "savegame 1 1\n@Number{ }" "unbekannter Typ")
+(broken "etwas hinter dem Wert" "savegame 1 1\n#1 #2" "folgt noch")
+(broken "zu tief" (.. "savegame 1 1\n" (string.rep "[" 5000) (string.rep "]" 5000)) "zu tief")
 (check "ein Struct mit unbekanntem Feld: es entfällt"
-       (let [back (saves.decode "spielstand 1 1\n@SaveCoin{ \"entity\" #3 \"weight\" #9 }")]
+       (let [back (saves.decode "savegame 1 1\n@SaveCoin{ \"entity\" #3 \"weight\" #9 }")]
          (and back (= back.entity 3) (= back.value nil))))
 
 ;; Zufällig veränderte Spielstände: ein Wert oder nil mit Ursache, nie ein Abbruch. Feste Zufallsfolge.
@@ -169,7 +169,7 @@
   (check "0 bleibt #0" (not= nil (: (saves.encode {:x 0} 1) :find "#0" 1 true))))
 
 ;; Datei: schreiben und lesen.
-(let [path "test_saves_spielstand.txt"
+(let [path "test_saves_savegame.txt"
       value {:level 2 :player (SavePlayer "Ada" 1 [])}]
   (check "in eine Datei schreiben" (= (saves.save path value 3) true))
   (let [(back version) (saves.restore path)]
@@ -178,7 +178,7 @@
   (let [(back message) (saves.restore path)]
     (check "eine fehlende Datei: nil und Ursache" (and (= back nil) (not= nil (message:find "nicht lesbar" 1 true))))))
 
-(let [path "test_saves_grosse_datei.txt"
+(let [path "test_saves_large_file.txt"
       file (assert (io.open path :wb))]
   ;; Die Datei bleibt auf einer Platte mit Aussparungen klein, hat aber genau ein Byte über der Grenze.
   (assert (file:seek :set (* 64 1024 1024)))

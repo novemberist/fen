@@ -77,7 +77,7 @@ contains
         call close("Radius", values%radius(3), 6.0_c_float)
         ! Grenzen: eine Rolle über dem Vorrat bleibt ohne Wirkung.
         do i = 1, STYLE_ROLE_LIMIT
-            dummy = store%create("rolle-"//int_text(i))
+            dummy = store%create("role-"//int_text(i))
         end do
         call expect("Rollenvorrat endet", store%count == STYLE_ROLE_LIMIT)
     end subroutine

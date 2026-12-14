@@ -400,7 +400,7 @@ program uv_programs_check
                'letzter Halter gibt Programme frei')
     call check(registry%set('m.gltf', 'Glas', UV_MAP_COLOR, .true., uv_assignment(), error) .and. &
                registry%rule_count() == 0, 'Rücknahme der Materialregel')
-    call check(registry%set('m.gltf', 'nie', UV_MAP_COLOR, .true., uv_assignment(), error), 'Rücknahme ohne Regel')
+    call check(registry%set('m.gltf', 'never', UV_MAP_COLOR, .true., uv_assignment(), error), 'Rücknahme ohne Regel')
     ! Höchstens vier verschiedene Fragmentprogramme je Teil, auch über Modell- und Materialregeln hinweg.
     code(:, 1) = ins(UV_OP_UV, 0, [integer ::], 0)
     call make(UV_STAGE_FRAGMENT, 1, 0, 0)
@@ -794,7 +794,7 @@ contains
         call check(bad, 'engine: Tangente entlang der Normale ungültig')
 
         ! Regeln der Abhängigkeitskarte: Material vor Modell, ausdrücklich keine, Rücknahme, Farbraum Pflicht.
-        dm%image = 'hoehe.png'; dm%color_space = 7
+        dm%image = 'height.png'; dm%color_space = 7
         call check(.not. registry%set_dependent('a.gltf', '', .false., dm, error) .and. index(error, 'Farbraum') > 0, &
                    'Abhängigkeitskarte ohne gültigen Farbraum abgewiesen')
         dm%color_space = UV_COLOR_SRGB; dm%wrap = [UV_WRAP_CLAMP, UV_WRAP_MIRROR]; dm%nearest = .true.
@@ -805,7 +805,7 @@ contains
         call check(found .and. got_map%image == 'stein.png' .and. got_map%color_space == UV_COLOR_NUMERIC, &
                    'Material vor Modell')
         call registry%get_dependent('a.gltf', 'Holz', got_map, found)
-        call check(found .and. got_map%image == 'hoehe.png' .and. got_map%nearest .and. &
+        call check(found .and. got_map%image == 'height.png' .and. got_map%nearest .and. &
                    all(got_map%wrap == [UV_WRAP_CLAMP, UV_WRAP_MIRROR]), 'Modellregel für andere Materialien')
         dm%image = ''
         call check(registry%set_dependent('a.gltf', 'Stein', .false., dm, error), 'ausdrücklich keine Karte')

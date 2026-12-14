@@ -126,13 +126,13 @@
     (each [_ name (ipairs names)] (table.insert canonical name))
     {:kind :key :code number :mods mask :form canonical}))
 
-(fn letter-place [zeichen]
+(fn letter-place [character]
   "Platz der US-Belegung eines lateinischen Buchstabens a–z, sonst nil. Eine Belegung ohne lateinische Buchstaben
   (etwa kyrillisch) kennt „z“ nicht; Kürzel wie Strg+Z bleiben dort an der Taste, an der die US-Belegung sie hat."
-  (when (and (= (type zeichen) :string) (= (length zeichen) 1))
-    (let [byte (string.byte zeichen)]
+  (when (and (= (type character) :string) (= (length character) 1))
+    (let [byte (string.byte character)]
       (when (and byte (>= byte 97) (<= byte 122))
-        (engine.input-code :key zeichen)))))
+        (engine.input-code :key character)))))
 
 (fn char-source [form]
   "[:char \"z\" :ctrl …]: das Zeichen nach der aktuellen Tastaturbelegung (SDL-Keycode zu Scancode), nicht der Platz
@@ -140,14 +140,14 @@
   Tastatur ergibt [:char \"z\"] den Platz der Taste Z, [:key :z] dagegen den Platz der Taste Y. Ein Zeichen, das die
   Belegung nur mit Umschalter erzeugt („!“ als Umschalt+1), ist keine Quelle ohne Umschalter und ein Fehler; kennt
   die Belegung einen lateinischen Buchstaben gar nicht (kyrillisch), gilt sein Platz in der US-Belegung."
-  (let [zeichen (. form 2)]
-    (when (not (and (= (type zeichen) :string) (= (length zeichen) 1)))
+  (let [character (. form 2)]
+    (when (not (and (= (type character) :string) (= (length character) 1)))
       (fail "eine Zeichenquelle ist eine Liste wie [:char \"z\"]"))
-    (let [number (or (engine.char-scancode zeichen) (letter-place zeichen))]
+    (let [number (or (engine.char-scancode character) (letter-place character))]
       (when (= number nil)
-        (fail (.. "die Tastaturbelegung kennt das Zeichen nicht ohne Umschalter: " (tostring zeichen))))
+        (fail (.. "die Tastaturbelegung kennt das Zeichen nicht ohne Umschalter: " (tostring character))))
       (let [(mask names) (modifiers-of form)
-            canonical [:char zeichen]]
+            canonical [:char character]]
         (each [_ name (ipairs names)] (table.insert canonical name))
         {:kind :key :code number :mods mask :form canonical}))))
 
@@ -440,14 +440,14 @@
 (fn half-text [unit id layout]
   (if id (engine.input-name unit id nil layout) "-"))
 
-(fn char-text [zeichen code]
+(fn char-text [character code]
   "Anzeige einer Zeichenquelle: der Name des gebundenen Platzes nach der aktuellen Belegung. code ist der beim
   Binden aufgelöste Platz; ohne ihn (etwa für eine frisch gelesene Form) gilt der Platz, den die Belegung jetzt für
   das Zeichen hat. Nach einem Belegungswechsel nennt die Anzeige so den neuen Namen des alten Platzes."
   (or (and code (engine.input-name :key code nil true))
-      (let [current (engine.char-scancode zeichen)]
+      (let [current (engine.char-scancode character)]
         (or (and current (engine.input-name :key current nil true))
-            (tostring zeichen)))))
+            (tostring character)))))
 
 (fn source-text [form as-axis layout code]
   "Mit layout=true Tastennamen nach der aktuellen Belegung, sonst nach der US-Belegung. Text für die Anzeige einer Quelle, in der Sprache der Tastennamen: \"space\", \"key-135\", \"mouse-left\",

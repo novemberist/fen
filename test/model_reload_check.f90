@@ -52,10 +52,10 @@ program model_reload_check
     call make_folder('build/tmp')
     call make_folder(folder)
     allocate (written(0))
-    call put(folder // '/hoehe.png', slurp('assets/textures/heights.png'))
+    call put(folder // '/height.png', slurp('assets/textures/heights.png'))
     plain = slurp('assets/models/derived_maps.gltf')
     pictured = swapped_image(plain)
-    tall = with_height(plain, 'hoehe.png')
+    tall = with_height(plain, 'height.png')
     skin = slurp('assets/models/reacher_skin.gltf')
     bin = slurp('assets/models/reacher_skin.bin')
     call must('Texturvorrat', pictures%init(c_null_ptr, tokens=.true.))
@@ -88,7 +88,7 @@ contains
 
     ! Leer, abgeschnitten, falsche Kennung, fehlt, zu große Längenangabe: alt, und zwar alles; die heile Fassung danach gilt.
     subroutine unreadable_cases()
-        character(len=*), parameter :: KINDS(5) = [character(len=8) :: 'leer', 'halb', 'kennung', 'fehlt', 'zugroß']
+        character(len=*), parameter :: KINDS(5) = [character(len=8) :: 'empty', 'half', 'magic', 'missing', 'toolarge']
         character(len=:), allocatable :: path, whole, text
         type(region), allocatable :: before(:)
         integer :: k, slot, generation
@@ -186,12 +186,12 @@ contains
         call dirty(slot)
         heights = cache%heights%maps%count()
         before = state_of(slot)
-        call put(path, with_height(plain, 'eigene.png'))
+        call put(path, with_height(plain, 'own.png'))
         call reload()
         call check('gescheitert', changed == 0)
         call same_state(slot, before)
         call check('keine Höhe übrig', cache%heights%maps%count() == heights)
-        call put(folder // '/eigene.png', slurp('assets/textures/heights.png'))
+        call put(folder // '/own.png', slurp('assets/textures/heights.png'))
         call reload()
         call check('nachgeholt', changed == 1)
         call check('eine Höhe', cache%heights%maps%count() == heights + 1)
@@ -200,16 +200,16 @@ contains
         case_name = 'kaputte Höhe'
         call dirty(slot)
         before = state_of(slot)
-        call put(folder // '/eigene.png', 'keine Höhe')
+        call put(folder // '/own.png', 'keine Höhe')
         call reload()
         call check('gescheitert', changed == 0)
         call same_state(slot, before)
         call check('die alte Höhe lebt', cache%heights%maps%count() == heights + 1)
-        call put(folder // '/eigene.png', slurp('assets/textures/heights.png'))
+        call put(folder // '/own.png', slurp('assets/textures/heights.png'))
         call reload()
         call check('gleiche Höhe wieder da: kein Neubau', changed == 0)
         call same_state(slot, before)
-        call put(folder // '/eigene.png', slurp('assets/textures/stripes_rough.png'))
+        call put(folder // '/own.png', slurp('assets/textures/stripes_rough.png'))
         call reload()
         call check('andere Höhe: gebaut', changed == 1)
         call check('eine Höhe', cache%heights%maps%count() == heights + 1)
@@ -443,9 +443,9 @@ contains
         case_name = 'gemeinsame Textur'
         path = folder // '/shared.gltf'
         outside = folder // '/outside.gltf'
-        call put(folder // '/bild.png', slurp('assets/textures/stain.png'))
+        call put(folder // '/image.png', slurp('assets/textures/stain.png'))
         call put(path, plain)
-        call put(outside, with_picture(plain, 'bild.png') // ' ')
+        call put(outside, with_picture(plain, 'image.png') // ' ')
         one = cache%index_of(path, pictures)
         two = cache%index_of(path // '#mesh0', pictures)
         far = cache%index_of(outside, pictures)
@@ -461,7 +461,7 @@ contains
         call check('nichts doppelt', pictures%live_count() == live)
         call same_texture(one, two)
         ! Ein Modell mit einer Textur von außen: Nur das Scheitern des einen darf die gemeinsame nicht nehmen.
-        call put(path, with_picture(plain, 'bild.png'))
+        call put(path, with_picture(plain, 'image.png'))
         call reload()
         call same_texture(one, far)
         live = pictures%live_count()
@@ -501,11 +501,11 @@ contains
         integer :: slot, decal_slot, file_slot
 
         case_name = 'Namen'
-        path = folder // '/haus.gltf'
+        path = folder // '/house.gltf'
         text = path // '#image0.png'
         call put(text, slurp('assets/textures/stain.png'))
         call put(path, plain)
-        call put(folder // '/altes_haus.gltf', plain)
+        call put(folder // '/old_house.gltf', plain)
         decal = pictures%get(text, decal=.true.)
         decal_slot = pictures%last
         file = pictures%get(text)
@@ -513,14 +513,14 @@ contains
         sets = pictures%from_pixels(path // '#image0', reshape([int(1, c_int8_t), int(2, c_int8_t), int(3, c_int8_t), &
                                                                int(-1, c_int8_t)], [4, 1, 1]), of_set=.true.)
         ok = read_binary_file('assets/textures/stain.png', bytes)
-        foreign = pictures%get_embedded('fremd#image0', bytes)
+        foreign = pictures%get_embedded('foreign#image0', bytes)
         slot = cache%index_of(path, pictures)
-        slot = cache%index_of(folder // '/altes_haus.gltf', pictures)
+        slot = cache%index_of(folder // '/old_house.gltf', pictures)
         other = texture_of(slot)
         call put(path, pictured)
         call reload()
         call check('gebaut', changed == 1)
-        again = pictures%get_embedded('fremd#image0', bytes)
+        again = pictures%get_embedded('foreign#image0', bytes)
         call check('fremdes eingebettetes Bild', ok .and. c_associated(again, foreign))
         call check('Decal lebt', pictures%live_of(decal_slot))
         again = pictures%get(text, decal=.true.)
@@ -571,9 +571,9 @@ contains
         built = 0
         do k = 1, 200
             if (mod(k, 2) == 1) then
-                call put(path, with_height(merge_text(mod(k, 4) == 1), 'fehlt.png') // repeat(' ', mod(k, 7)))
+                call put(path, with_height(merge_text(mod(k, 4) == 1), 'missing.png') // repeat(' ', mod(k, 7)))
             else
-                call put(path, with_height(merge_text(mod(k, 4) == 2), 'hoehe.png') // repeat(' ', mod(k, 7)))
+                call put(path, with_height(merge_text(mod(k, 4) == 2), 'height.png') // repeat(' ', mod(k, 7)))
             end if
             call reload()
             built = built + changed

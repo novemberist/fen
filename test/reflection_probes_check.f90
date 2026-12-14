@@ -26,7 +26,7 @@ program reflection_probes_check
     good%low = [-8.0, 0.0, -6.0]
     good%high = [8.0, 6.0, 6.0]
     good%edge = 128
-    good%cube = "pfad"
+    good%cube = "path"
     allocate (known(0))
 
     call check_refusals()
@@ -297,9 +297,9 @@ contains
         call check("Zahl hängt nur am Dateinamen", probe_seed("a/b/halle.fmip") == probe_seed("x/halle.fmip"))
         call check("andere Namen, andere Zahl", probe_seed("a/halle.fmip") /= probe_seed("a/gang.fmip"))
         call check("Zahl über 0, höchstens 31 Bit", probe_seed("a/halle.fmip") > 0)
-        call check("Zahl auch ohne Namen", probe_seed("ordner/") > 0)
+        call check("Zahl auch ohne Namen", probe_seed("folder/") > 0)
         ! CRC-32 von "halle.fmip" (zlib.crc32: 1027634306 = 0x3D407482, oberstes Bit schon 0).
-        call check("Zahl ist die gefaltete CRC-32", probe_seed("scenes/hof.reflections/halle.fmip") == 1027634306)
+        call check("Zahl ist die gefaltete CRC-32", probe_seed("scenes/yard.reflections/halle.fmip") == 1027634306)
         call check("Zahlentext 0", number_text(0.0_c_float) == "0")
         call check("Zahlentext 0,25", number_text(0.25_c_float) == "0.25")
         call check("Zahlentext -1,5", number_text(-1.5_c_float) == "-1.5")
@@ -307,7 +307,7 @@ contains
         call check("Zahlentext 2,5", number_text(2.5_c_float) == "2.5")
         call check("Zahlentext 1000", number_text(1000.0_c_float) == "1000")
         probe = good
-        probe%cube = "scenes/hof.reflections/halle.fmip"
+        probe%cube = "scenes/yard.reflections/halle.fmip"
         probe%center = [0.0, 2.5, 0.0]
         probe%low = [-6.0, 0.0, -6.0]
         probe%high = [6.0, 5.0, 6.0]

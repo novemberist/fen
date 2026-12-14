@@ -1,8 +1,8 @@
 ;; Spielstände: schlichte Werte, Tabellen daraus und Structs der Typ-Bibliothek (types.fnl) als Text und zurück.
 ;;
 ;;   (local saves (require :saves))
-;;   (saves.save "spielstand.txt" {:level 3 :player (Player 1 3) :seen ["Tor" "Brunnen"]} 2)  ; 2: Version des Spiels
-;;   (let [(state version) (saves.restore "spielstand.txt")] ...)   ; bei Fehlern nil und die Ursache
+;;   (saves.save "savegame.txt" {:level 3 :player (Player 1 3) :seen ["Tor" "Brunnen"]} 2)  ; 2: Version des Spiels
+;;   (let [(state version) (saves.restore "savegame.txt")] ...)   ; bei Fehlern nil und die Ursache
 ;;   (saves.encode value 2) und (saves.decode text) tun dasselbe ohne Datei.
 ;;
 ;; Gelesen wird mit einem eigenen Leser, nie mit loadstring: Eine Datei ist Daten, kein Code, auch wenn jemand sie
@@ -20,7 +20,7 @@
 ;; Kennungen von Entities und andere Nummern der Engine gelten nur in der Sitzung, in der sie entstanden: Ein
 ;; Spielstand hält, was das Spiel weiß, nicht den Zustand der Engine.
 ;;
-;; Das Format: eine Kopfzeile "spielstand <Format> <Version des Spiels>", dann ein Wert. n nil, t und f, #Zahl,
+;; Das Format: eine Kopfzeile "savegame <Format> <Version des Spiels>", dann ein Wert. n nil, t und f, #Zahl,
 ;; "Text" (mit \\, \", \n, \r, \t und \ddd für andere Steuerzeichen), [Wert ...] für die Werte 1..n einer Liste,
 ;; {Schlüssel Wert ...} für alles andere, @Typname{Feld Wert ...} für Structs. Schlüssel stehen sortiert, damit
 ;; derselbe Stand immer denselben Text ergibt.
@@ -143,7 +143,7 @@
   "Der Spielstand als Text: Kopfzeile mit Format und der Version des Spiels (eine ganze Zahl, Vorgabe 1), dann der
   Wert. Fehler (Funktionen, Zyklen) werfen."
   (let [game-version (or version 1)
-        out [(string.format "spielstand %d %d\n" format-version game-version)]]
+        out [(string.format "savegame %d %d\n" format-version game-version)]]
     (when (or (not= (type game-version) :number) (not= game-version (math.floor game-version)))
       (error "die Version des Spiels ist eine ganze Zahl" 2))
     (set out.remaining max-values)
@@ -304,7 +304,7 @@
       (values nil "kein Text")
       (> (length text) max-bytes)
       (values nil bytes-error)
-      (let [(start finish format game) (text:find "^spielstand (%d+) (%-?%d+)\n")]
+      (let [(start finish format game) (text:find "^savegame (%d+) (%-?%d+)\n")]
         (if (not start) (values nil "keine Datei mit Spielstand (Kopfzeile fehlt)")
             (> (tonumber format) format-version)
             (values nil (.. "Format " format " ist neuer als dieses Programm (" format-version ")"))

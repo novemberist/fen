@@ -326,7 +326,7 @@
         prefix (form.next-prefix :curve)
         ids {}
         root-id (.. prefix ".root")
-        panel-id (.. prefix ".buehne")
+        panel-id (.. prefix ".panel")
         canvas-id (.. prefix ".surface")
         frame-id (.. prefix ".frame")
         linear-id (.. prefix ".linear")
@@ -855,12 +855,12 @@
         body (metrics.get :font-body)
         x0 (+ px L.inset)
         plane-id (.. prefix ".surface")
-        hue-id (.. prefix ".farbton")
-        alpha-id (.. prefix ".alphaleiste")
+        hue-id (.. prefix ".hue")
+        alpha-id (.. prefix ".alpha-bar")
         ok-id (.. prefix ".ok")
-        cancel-id (.. prefix ".abbrechen")
-        old-id (.. prefix ".vorher")
-        new-id (.. prefix ".nachher")
+        cancel-id (.. prefix ".cancel")
+        old-id (.. prefix ".old")
+        new-id (.. prefix ".new")
         swatches []
         rows []
         tree [:free {:id (.. prefix ".content") :rect [px py 1 1]}
@@ -881,14 +881,14 @@
     ;; Farbmuster: erst die zuletzt bestätigten Farben (leere Plätze bleiben dunkel), dann die feste Palette.
     (let [recent (recent-colors)]
       (for [index 1 RECENT-MAX]
-        (let [id (.. prefix ".zuletzt" index)
+        (let [id (.. prefix ".recent" index)
               color (. recent index)]
           (table.insert tree [:box {:id id :style (if color :card :entry)
                                     :rect [(+ x0 (* (- index 1) 20)) (+ py L.recent-y) 18 14]
                                     :pointer (if color {:hit true} {:ignore true})}])
           (when color (table.insert swatches {:id id :color color}))))
       (each [index color (ipairs PALETTE)]
-        (let [id (.. prefix ".farbe" index)]
+        (let [id (.. prefix ".color" index)]
           (table.insert tree [:box {:id id :style :card :rect [(+ x0 (* (- index 1) 20)) (+ py L.palette-y) 18 14]
                                     :pointer {:hit true}}])
           (table.insert swatches {:id id :color color}))))
@@ -1061,7 +1061,7 @@
         entry (popups.open {:anchor record.swatch :area record.area
                             :size [layout.width layout.height] :content [] :panel-style :popup :panel-layout :free
                             :panel-shortcuts (anchor-shortcuts record.swatch)
-                            :name (.. record.prefix ".waehler")
+                            :name (.. record.prefix ".picker")
                             :on-close (fn [_root _kind]
                                         (when record.popup
                                           (set record.popup.open false)
@@ -1207,10 +1207,10 @@
   bleibt neutral, ohne Angabe alle)."
   (let [opts (or options {})
         (x y w h) (table.unpack (or opts.rect [0 0 180 (metrics.get :field-height)]))
-        prefix (form.next-prefix :farbe)
+        prefix (form.next-prefix :color)
         ids {}
         root-id (.. prefix ".root")
-        swatch-id (.. prefix ".feld")
+        swatch-id (.. prefix ".swatch")
         field-id (.. prefix ".text")
         ;; Stapel wie Text- und Zahlenfeld: Farbfeld links, Hextext rechts davon, senkrecht mittig.
         tree [:free {:id root-id :rect [x y w h] :layout :stack}

@@ -3,6 +3,7 @@
 
   tools/check_budgets.py            prüft; Rückgabe 1 bei einer Überschreitung oder einer nicht zugeordneten Datei
   tools/check_budgets.py --times F  prüft zusätzlich die Zeiten aus F (Gruppe<TAB>Stufe<TAB>Sekunden)
+  tools/check_budgets.py --lower    senkt bei „ratchet on“ zu hohe Grenzen (nur voller Lauf und Tageslauf)
   tools/check_budgets.py --raised   nennt Budgets, die gegenüber HEAD angehoben sind (für den Commit-Hook)
   tools/check_budgets.py --self-test
 
@@ -30,14 +31,15 @@ TOOL_CALL_RE = re.compile(r"tools/[\w./-]+")
 
 def parse(text):
     limits, areas, classes, ratchet = {}, [], [], "off"
-    envs = []
+    envs, reserves = [], {}
     for number, raw in enumerate(text.splitlines(), 1):
         line = raw.split("#", 1)[0].strip()
         if not line:
             continue
         parts = line.split()
-        if parts[0] == "limit" and len(parts) == 3:
+        if parts[0] == "limit" and (len(parts) == 3 or (len(parts) == 5 and parts[3] == "reserve")):
             limits[parts[1]] = float(parts[2])
+            reserves[parts[1]] = float(parts[4]) if len(parts) == 5 else 0.0
         elif parts[0] == "area" and len(parts) == 2:
             areas.append(parts[1])
         elif parts[0] == "class" and len(parts) == 3:
@@ -49,6 +51,8 @@ def parse(text):
         else:
             raise ValueError("budgets.txt:%d: Zeile nicht lesbar: %s" % (number, raw))
     ENVS[:] = envs
+    RESERVES.clear()
+    RESERVES.update(reserves)
     return limits, areas, classes, ratchet
 
 
@@ -199,6 +203,7 @@ def raised():
     if head.returncode != 0:
         return []
     old, _, _, _ = parse(head.stdout)
+    old_reserves = dict(RESERVES)
     with open(BUDGETS, encoding="utf-8") as handle:
         new, _, _, _ = parse(handle.read())
     with open(BUDGETS, encoding="utf-8") as handle:
@@ -207,22 +212,25 @@ def raised():
              if name in old and new[name] > old[name]]
     found += ["%s neu (%g)" % (name, new[name]) for name in sorted(new) if name not in old]
     found += ["%s entfernt (war %g)" % (name, old[name]) for name in sorted(old) if name not in new]
+    found += ["%s.reserve %g -> %g" % (name, old_reserves.get(name, 0.0), RESERVES[name]) for name in sorted(RESERVES)
+              if RESERVES[name] > old_reserves.get(name, 0.0)]
     if structure(head.stdout) != structure(current):
         found.append("structure geändert (Zuordnung, Gebiete, Umgebungsvariablen oder Sperrklinke)")
     return found
 
 
 def lower(values):
-    """Sperrklinke: Budgets mehr als 20 % über dem Ist-Wert auf Ist + 10 % senken; liefert die Änderungen."""
+    """Sperrklinke: Budgets über 125 % des Ist-Werts plus Vorrat auf Ist + 10 % plus Vorrat senken (Vorrat: „reserve“
+    der Zeile, sonst 0); liefert die Änderungen."""
     with open(BUDGETS, encoding="utf-8") as handle:
         lines = handle.read().splitlines(keepends=True)
     changes = []
     for index, line in enumerate(lines):
         parts = line.split("#", 1)[0].split()
-        if len(parts) == 3 and parts[0] == "limit" and parts[1] in values and not parts[1].endswith("_seconds"):
-            limit, actual = float(parts[2]), values[parts[1]]
-            if actual > 0 and actual < 0.8 * limit:
-                new = actual * 1.1
+        if len(parts) in (3, 5) and parts[0] == "limit" and parts[1] in values and not parts[1].endswith("_seconds"):
+            limit, actual, reserve = float(parts[2]), values[parts[1]], RESERVES.get(parts[1], 0.0)
+            if actual > 0 and limit > 1.25 * actual + reserve:
+                new = actual * 1.1 + reserve
                 text = ("%.2f" % new) if limit < 10 else str(int(new + 0.999))
                 lines[index] = line.replace(parts[2], text, 1)
                 changes.append("%s %s -> %s" % (parts[1], parts[2], text))
@@ -242,12 +250,35 @@ def self_test():
         raise AssertionError("kaputte Zeile angenommen")
     except ValueError:
         pass
+    limits, _, _, _ = parse("limit a 60 reserve 29\nlimit b 3\n")
+    assert limits == {"a": 60.0, "b": 3.0} and RESERVES == {"a": 29.0, "b": 0.0}
+    for bad in ("limit a 3 reserve\n", "limit a 3 spare 2\n"):
+        try:
+            parse(bad)
+            raise AssertionError("kaputte Zeile angenommen: " + bad)
+        except ValueError:
+            pass
     assert structure("limit a 1\narea x\n") == structure("limit a 2\narea x  # c\n")
     assert structure("area x\n") != structure("area y\n")
     assert ENV_RE.findall('call get_environment_variable("FEN_LISTEN", v)') == ["FEN_LISTEN"]
     assert ENV_RE.findall("call get_environment_variable('FEN_FAKE', v)") == ["FEN_FAKE"]
     assert VARIABLE_SCREENPLAY_RE.search('run scripts/test_$s.fnl') and not VARIABLE_SCREENPLAY_RE.search('scripts/test_a.fnl')
     assert TEST_OPTION_RE.search('case ("--reload-test")') and not TEST_OPTION_RE.search('case ("--listen")')
+    global BUDGETS
+    kept, BUDGETS = BUDGETS, os.path.join(ROOT, "build", "tmp", "check_budgets_self_test.txt")
+    try:
+        os.makedirs(os.path.dirname(BUDGETS), exist_ok=True)
+        with open(BUDGETS, "w", encoding="utf-8") as handle:
+            handle.write("limit a 100 reserve 29  # x\nlimit b 64 reserve 29\nlimit c 20\nlimit d_seconds 9\n")
+        with open(BUDGETS, encoding="utf-8") as handle:
+            parse(handle.read())
+        changes = lower({"a": 28, "b": 28, "c": 10, "d_seconds": 1})
+        assert changes == ["a 100 -> 60", "c 20 -> 11"], changes
+        with open(BUDGETS, encoding="utf-8") as handle:
+            assert handle.read().startswith("limit a 60 reserve 29  # x\n")
+    finally:
+        os.remove(BUDGETS)
+        BUDGETS = kept
     print("check_budgets: Selbsttest bestanden")
 
 
@@ -256,6 +287,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--times")
     parser.add_argument("--raised", action="store_true")
+    parser.add_argument("--lower", action="store_true")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--stage-of")
     args = parser.parse_args()
@@ -286,7 +318,7 @@ def main():
     for name, limit in sorted(LIMITS.items()):
         if name in values and name != "group_seconds" and values[name] > limit:
             errors.append("Budget %s: %g über der Grenze %g" % (name, values[name], limit))
-    if ratchet == "on" and not errors:
+    if ratchet == "on" and args.lower and not errors:
         for change in lower(values):
             print("Budget gesenkt (Sperrklinke): %s – Änderung an tools/budgets.txt gehört in den Commit" % change)
     for name in sorted(LIMITS):
@@ -298,6 +330,7 @@ def main():
 
 
 LIMITS = {}
+RESERVES = {}
 ENVS = []
 
 if __name__ == "__main__":

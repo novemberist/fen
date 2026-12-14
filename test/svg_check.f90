@@ -371,7 +371,7 @@ contains
         call invalid(text // '</svg>', "mehr als 65536 Befehle im Dokument")
         text = '<svg viewBox="0 0 10 10"><desc>' // repeat('a', SVG_MAX_BYTES) // '</desc></svg>'
         call invalid(text, "Quelle über 1 MiB")
-        call svg_load('assets/svg/gibt-es-nicht.svg', doc, error)
+        call svg_load('assets/svg/does-not-exist.svg', doc, error)
         call check("fehlende Datei", len(error) > 0 .and. .not. doc%ready)
     end subroutine limits
 

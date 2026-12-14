@@ -527,7 +527,7 @@ def self_test():
     assert read_forms('; x\n\n(fn f [] nil)', 'Probe')[0].line == 3
     # Exportauflösung separat prüfen: Alias, Import, generische Methode, Daten und unbekannte Fabrik.
     (ROOT / 'build/tmp').mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='referenz-leser-', dir=ROOT / 'build/tmp') as folder:
+    with tempfile.TemporaryDirectory(prefix='reference-reader-', dir=ROOT / 'build/tmp') as folder:
         root = Path(folder)
         (root / 'api').mkdir()
         (root / 'scripts').mkdir()

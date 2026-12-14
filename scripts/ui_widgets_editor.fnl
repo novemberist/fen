@@ -188,7 +188,7 @@
       ;; m, Grad, Faktor) und Zurücksetzen Platz haben, höchstens :inspector-label-width; die Rechnung darunter
       ;; verkleinert sie nur noch bei sehr schmaler Fläche oder längeren Einheiten.
       (var label (let [unit-room (math.min (metrics.get :inspector-unit-max)
-                                           (+ (text-px record (model.unit-text "faktor")) (metrics.get :gap-small)))
+                                           (+ (text-px record (model.unit-text "factor")) (metrics.get :gap-small)))
                        reserve (+ (- (vector-minimum record) (vector-strip)) gap unit-room gap
                                   gap reset (if (> indicator 0) (+ gap indicator) 0))]
                    (math.max label-min (math.min cap (- inner-w reserve)))))

@@ -580,10 +580,10 @@
   Band und Text der Markierung selbst) und :selection-color (Farbe des Bands, Vorgabe die Markierungsfarbe des Themas)."
   (let [opts (or options {})
         (x y w h) (table.unpack (or opts.rect [0 0 220 (metrics.get :field-height)]))
-        prefix (.. "feld-" (tostring (next-counter)))
+        prefix (.. "field-" (tostring (next-counter)))
         ids {}
         field-id (.. prefix ".text")
-        placeholder-id (.. prefix ".platzhalter")
+        placeholder-id (.. prefix ".placeholder")
         background-id (.. prefix ".background")
         frame-id (.. prefix ".frame")
         props {:id field-id :text (or opts.text "") :style :body :focusable true :takes-arrows true
@@ -600,7 +600,7 @@
         placeholder [:text {:id placeholder-id :text (or opts.placeholder "") :style :dim
                             :margin [(metrics.get :field-inset) 0 (metrics.get :field-inset) 0] :align-y :center
                             :pointer {:ignore true}}]
-        display-id (.. prefix ".anzeige")
+        display-id (.. prefix ".display")
         display [:text {:id display-id :text "" :style :body :hidden true
                         :size (or opts.size (metrics.get :font-body)) :font opts.font
                         :margin [(metrics.get :field-inset) 0 (metrics.get :field-inset) 0] :align-y :center
@@ -616,10 +616,10 @@
         _ (when opts.selection-text-color
             ;; Der Text in der Markierung liegt als zweiter, zugeschnittener Text über dem Feldtext.
             ;; Die äußere Fläche füllt das Feld (Stapel); die innere trägt das Rechteck der Markierung ausdrücklich.
-            (table.insert tree [:free {:id (.. prefix ".markierung") :hidden true :pointer {:ignore true}}
-                                [:free {:id (.. prefix ".klammer") :pointer {:ignore true}}
+            (table.insert tree [:free {:id (.. prefix ".selection") :hidden true :pointer {:ignore true}}
+                                [:free {:id (.. prefix ".selection-clip") :pointer {:ignore true}}
                                  [:box {:id (.. prefix ".band") :color [0 0 0 0] :pointer {:ignore true}}]
-                                 [:text {:id (.. prefix ".markierungstext") :style :body :text ""
+                                 [:text {:id (.. prefix ".selection-text") :style :body :text ""
                                          :size (or opts.size (metrics.get :font-body)) :font opts.font
                                          :pointer {:ignore true}}]]]))
         _ (table.insert tree [:box {:id frame-id :style (or opts.role :entry) :hidden true :pointer {:ignore true}}])
@@ -658,9 +658,9 @@
       (let [font (italic-font)]
         (when font (engine.set-element-font record.placeholder font (or opts.size (metrics.get :font-body))))))
     (when opts.selection-text-color
-      (set record.selection-outer (. ids (.. prefix ".markierung")))
-      (set record.selection-clip (. ids (.. prefix ".klammer")))
-      (set record.selection-text (. ids (.. prefix ".markierungstext")))
+      (set record.selection-outer (. ids (.. prefix ".selection")))
+      (set record.selection-clip (. ids (.. prefix ".selection-clip")))
+      (set record.selection-text (. ids (.. prefix ".selection-text")))
       (tset record.elements record.selection-clip true)
       (tset record.elements record.selection-outer true)
       (tset record.elements record.selection-text true)
@@ -685,11 +685,11 @@
         prefix (.. "area-" (tostring (next-counter)))
         ids {}
         root-id (.. prefix ".root")
-        view-id (.. prefix ".sicht")
+        view-id (.. prefix ".view")
         text-id (.. prefix ".text")
         frame-id (.. prefix ".frame")
         track-id (.. prefix ".bar")
-        thumb-id (.. prefix ".griff")
+        thumb-id (.. prefix ".thumb")
         read-only (= opts.read-only true)
         text-props {:id text-id :text (or opts.text "") :style :body :wrap true :focusable (not read-only)
                     :takes-arrows (not read-only) :size (or opts.size (metrics.get :font-body)) :font opts.font
@@ -857,7 +857,7 @@
   (let [field-id (.. prefix ".text")
         minus-id (.. prefix ".minus")
         plus-id (.. prefix ".plus")
-        step-group-id (.. prefix ".schritte")
+        step-group-id (.. prefix ".steps")
         left? (= opts.arrows :left)
         zone (or opts.arrow-zone ARROW-ZONE)
         bw (metrics.get :number-button-width)
@@ -887,7 +887,7 @@
         background [:box {:id (.. prefix ".background") :style :entry :pointer {:hit true}}]
         ;; Ein leeres Feld zeigt die wirksame Vorgabe gedämpft (wie Textfeld und Auswahlfeld), etwa „Vorgabe 1280“.
         placeholder (when opts.placeholder
-                      [:text {:id (.. prefix ".platzhalter") :text opts.placeholder :style :dim
+                      [:text {:id (.. prefix ".placeholder") :text opts.placeholder :style :dim
                               :margin margin :size (or opts.size (metrics.get :font-body)) :font opts.font
                               :align-y :center :align-x opts.align :pointer {:ignore true}}])]
     (if (= opts.arrows :bar)
@@ -896,9 +896,9 @@
         (let [tree [:free {:id (.. prefix ".root") :rect [x y w h] :layout :stack}
                     background text]]
           (when placeholder (table.insert tree placeholder))
-          (table.insert tree [:box {:id (.. prefix ".spur") :style :number-bar-track :align-y :end :height BAR-HEIGHT
+          (table.insert tree [:box {:id (.. prefix ".track") :style :number-bar-track :align-y :end :height BAR-HEIGHT
                                     :margin [BAR-INSET 0 BAR-INSET BAR-INSET] :pointer {:ignore true}}])
-          (table.insert tree [:box {:id (.. prefix ".fuellung") :style :number-bar-fill :align-y :end
+          (table.insert tree [:box {:id (.. prefix ".fill") :style :number-bar-fill :align-y :end
                                     :height BAR-HEIGHT :margin [BAR-INSET 0 BAR-INSET BAR-INSET]
                                     :pointer {:ignore true}}])
           (table.insert tree frame)
@@ -982,7 +982,7 @@
   :placeholder (gedämpfter Text im leeren Feld) und :allow-empty (ein leeres Feld ist ein Wert nil, nicht der alte)."
   (let [opts (or options {})
         (x y w h) (table.unpack (or opts.rect [0 0 160 (metrics.get :field-height)]))
-        prefix (.. "zahl-" (tostring (next-counter)))
+        prefix (.. "number-" (tostring (next-counter)))
         ids {}
         field-id (.. prefix ".text")
         minus-id (.. prefix ".minus")
@@ -1002,8 +1002,8 @@
                    out))
         bases (let [out {}]
                 (tset out (found field-id) field-pointer)
-                (each [_ name (ipairs [(.. minus-id ".symbol") (.. plus-id ".symbol") (.. prefix ".spur")
-                                       (.. prefix ".fuellung")])]
+                (each [_ name (ipairs [(.. minus-id ".symbol") (.. plus-id ".symbol") (.. prefix ".track")
+                                       (.. prefix ".fill")])]
                   (let [id (found name)] (when id (tset out id {:hit false}))))
                 out)
         record (remember :number prefix {:root root :field (. ids field-id)
@@ -1018,7 +1018,7 @@
                                          ;; ohne Treffer.
                                          :pointers (listed [field-id minus-id plus-id (.. minus-id ".symbol")
                                                             (.. plus-id ".symbol") (.. prefix ".background")
-                                                            (.. prefix ".spur") (.. prefix ".fuellung")] true)
+                                                            (.. prefix ".track") (.. prefix ".fill")] true)
                                          :pointer-base bases
                                          :focus (. ids field-id) :value 0 :saved 0 :on-change opts.on-change
                                          :min opts.min :max opts.max :step opts.step
@@ -1026,20 +1026,20 @@
                                          :drag-pixels opts.drag-pixels :coarse (or opts.coarse 1)
                                          :repeat (not= opts.repeat false)
                                          :gated (= opts.edit :double-click) :editing false
-                                         :placeholder (and opts.placeholder (. ids (.. prefix ".platzhalter")))
+                                         :placeholder (and opts.placeholder (. ids (.. prefix ".placeholder")))
                                          :allow-empty (= opts.allow-empty true) :empty false
                                          :codec opts.codec :state {:value 0}})]
     (set record.enabled (not= opts.enabled false))
     ;; Für das spätere Umlegen (Inspektor beim Ziehen): Schwelle und Rand der Schrittknöpfe.
-    (set record.steps (. ids (.. prefix ".schritte")))
+    (set record.steps (. ids (.. prefix ".steps")))
     (set record.arrows-left (= opts.arrows :left))
     (set record.arrow-zone (or opts.arrow-zone ARROW-ZONE))
     (set record.text-left (or opts.text-left 0))
     ;; Zahlenfelder wie Godot: Art, Spur und Füllung, Breite des Felds für den Füllstand.
     (set record.spin (= opts.arrows :spin))
     (set record.bar (= opts.arrows :bar))
-    (set record.bar-track (. ids (.. prefix ".spur")))
-    (set record.bar-fill (. ids (.. prefix ".fuellung")))
+    (set record.bar-track (. ids (.. prefix ".track")))
+    (set record.bar-fill (. ids (.. prefix ".fill")))
     (set record.bar-width w)
     (set record.spin-shown false)
     (set record.spin-height h)
@@ -1158,7 +1158,7 @@
 (fn choice-tree [prefix opts x y w h ids]
   (let [root-id (.. prefix ".root")
         label-id (.. prefix ".text")
-        arrow-id (.. prefix ".pfeil")
+        arrow-id (.. prefix ".arrow")
         symbol (metrics.get :number-step-symbol)
         gap (metrics.get :gap)
         inset (metrics.get :field-inset)
@@ -1167,7 +1167,7 @@
                       :padding 0 :size (or opts.size (metrics.get :font-body))
                       :font opts.font :margin (if arrow-box? [4 0 0 0] nil)}]
         zone (or opts.arrow-zone 25)
-        stepper [:box {:id (.. prefix ".schritte") :layout :line :dir :row :align :center :width zone :height h
+        stepper [:box {:id (.. prefix ".steps") :layout :line :dir :row :align :center :width zone :height h
                        :color [0 0 0 0]}
                  [:box {:id (.. prefix ".minus") :color [0 0 0 0] :width (math.floor (/ zone 2)) :height h
                         :layout :stack :pointer {:hit true}}
@@ -1206,11 +1206,11 @@
   Bildhälfte oben)."
   (let [opts (or options {})
         (x y w h) (table.unpack (or opts.rect [0 0 220 (metrics.get :field-height)]))
-        prefix (.. "wahl-" (tostring (next-counter)))
+        prefix (.. "choice-" (tostring (next-counter)))
         ids {}
         root-id (.. prefix ".root")
         label-id (.. prefix ".text")
-        arrow-id (.. prefix ".pfeil")
+        arrow-id (.. prefix ".arrow")
         tree (choice-tree prefix opts x y w h ids)
         root (ui.build-under tree {:parent opts.parent :ids ids :routes (routes-under opts.parent)})
         elements {(. ids root-id) true (. ids label-id) true (. ids arrow-id) true}
@@ -1345,12 +1345,12 @@
         prefix (.. "slider-" (tostring (next-counter)))
         ids {}
         root-id (.. prefix ".root")
-        bed-id (.. prefix ".bett")
-        track-id (.. prefix ".spur")
-        fill-id (.. prefix ".fuellung")
-        thumb-id (.. prefix ".griff")
+        bed-id (.. prefix ".bed")
+        track-id (.. prefix ".track")
+        fill-id (.. prefix ".fill")
+        thumb-id (.. prefix ".thumb")
         label-id (.. prefix ".text")
-        label-box-id (.. prefix ".textfeld")
+        label-box-id (.. prefix ".label-box")
         tree [:free {:id root-id :rect [x y w h]}]]
     (when opts.bed
       (table.insert tree [:box {:id bed-id :style (or opts.bed-role :slider-track) :pointer {:ignore true}}]))
@@ -1457,9 +1457,9 @@
         next-id (.. prefix ".next")
         case-id (.. prefix ".case")
         word-id (.. prefix ".word")
-        status-id (.. prefix ".stand")
+        status-id (.. prefix ".status")
         replace-id (.. prefix ".replace")
-        replacement-id (.. prefix ".ersatz")
+        replacement-id (.. prefix ".replacement")
         button 30
         replace? (= opts.replace true)
         query-w (- w (* 4 button))
@@ -1478,7 +1478,7 @@
               [:box {:id (.. prefix ".background") :style :entry :rect [x y query-w query-h]
                      :pointer {:hit true}}]
               ;; Das Suchfeld ordnet seinen Text im Stapel an: links mit Innenabstand, senkrecht mittig.
-              [:free {:id (.. prefix ".feld") :rect [x y query-w query-h] :layout :stack}
+              [:free {:id (.. prefix ".field") :rect [x y query-w query-h] :layout :stack}
                [:text {:id query-id :text "" :style :body :focusable true :takes-arrows true
                        :margin [(metrics.get :field-inset) 0 (metrics.get :field-inset) 0] :size (metrics.get :font-body) :align-y :center
                        :pointer {:hit true}

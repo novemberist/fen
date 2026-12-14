@@ -76,7 +76,7 @@ die letzten fünf Zeilen in der Fehlerzeile. Der Editor-Export deutet diese Zeil
 - `./build.sh install [--prefix p] [--program datei]` (`install_engine` in `build.sh`): Vorgabe Profil `dist`
   (`-march=x86-64-v2`, mit `--c-flag` auch für den C-Anteil des SDL-Bindings), Ziel `~/.local/opt/fen`. Ohne
   `--program` baut es selbst; mit `--program` übernimmt es ein gebautes Programm und `build/scripts`, `build/shaders`,
-  `build/editor/script_function_table.lua` des Checkouts (Profil wie `$PROFILE` angegeben). Hält `build/.lock` beim
+  `build/editor/script_function_table.lua` des Checkouts (Profil nur aus einem gesetzten `$PROFILE`, sonst „unbekannt“). Hält `build/.lock` beim
   Kopieren.
 - Aufbau: `p/versions/<Zeit>-<Commit>[-dirty]/` mit `fen`, `build/{scripts,shaders,editor,version}`, `scripts/`
   (Fennel-Quellen ohne Prüfskripte, für den Entwicklungsmodus), `assets/`, `examples/` ohne Prüfskripte und `build/`,
@@ -117,7 +117,7 @@ wieder aufheben.
   über fremden Ordner abgewiesen, Ordner unverändert; ohne `FEN_WRITE_DIR` entsteht im beschreibbaren Paket etwas
   (die Probe „nichts im Paket“ greift also).
 - `install` (`tools/check/install.sh`): Installation mit `--program "$FEN_MAIN"` nach `build/check/install/inst`,
-  schreibgeschützt; `--version` mit Commit und Profil; Beispiel als Kopie und Editor über `bin/fen` aus fremdem
+  schreibgeschützt; `--version` mit Commit und Profil (ohne `PROFILE`: „unbekannt“); Beispiel als Kopie und Editor über `bin/fen` aus fremdem
   Verzeichnis, Bild gleich dem aus dem Checkout; kein Schreiben unter `versions/`; Fennel-Cache unter
   `XDG_CACHE_HOME`; zweite Installation tauscht `current` und behält die vorige, die dritte löscht die älteste;
   Lizenz von Fennel; `fen <projekt> --editor` gleich `--editor <projekt>`; Paket aus dem Packer der Installation

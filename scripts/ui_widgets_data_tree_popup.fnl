@@ -31,7 +31,7 @@
 (fn next-name []
   (let [state (store)]
     (set state.counter (+ state.counter 1))
-    (.. "baum-popup-" state.counter)))
+    (.. "tree-popup-" state.counter)))
 
 (fn user-call [record name node-index node]
   (when name
@@ -107,7 +107,7 @@
         (px py pw ph) (engine.element-rect entry.panel)
         record {:entry entry :search nil :ok nil :cancel nil :callbacks nil :dead false
                 :on-accept opts.on-accept :on-cancel opts.on-cancel :on-drag opts.on-drag
-                :ok-name (.. name ".ok") :cancel-name (.. name ".abbrechen")}
+                :ok-name (.. name ".ok") :cancel-name (.. name ".cancel")}
         footer-y (- (+ py ph) (metrics.get :padding) (foot-height))
         inner-w (math.max 80 (- pw (* 2 (metrics.get :padding))))
         half (math.max 60 (math.floor (/ (- inner-w (metrics.get :gap)) 2)))]

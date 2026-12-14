@@ -444,7 +444,7 @@ contains
         character(len=:), allocatable :: error
         logical :: changed
 
-        call page_load(page, "assets/fonts/gibt-es-nicht.ttf", 13, error)
+        call page_load(page, "assets/fonts/does-not-exist.ttf", 13, error)
         call expect("fehlende Datei meldet einen Fehler", len(error) > 0)
         call page_ensure(page, "A", changed)
         call expect("fehlende Datei rastert nichts", .not. changed)

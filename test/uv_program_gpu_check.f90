@@ -610,15 +610,15 @@ contains
         real(c_float) :: frame(3, 3), cpu4(4), gpu4(4), worst_linear, worst_color, worst_w13, worst_frame
         character(len=:), allocatable :: error
         logical :: bad, nearest
-        integer :: lage, i, n, at, status, mode, bad_frames, differ
+        integer :: variant, i, n, at, status, mode, bad_frames, differ
         stored = real(modulo(int(map_bytes), 256), real64) / 255
         worst_linear = 0; worst_color = 0; worst_w13 = 0; worst_frame = 0; bad_frames = 0
-        do lage = 1, 7
-            nearest = lage /= 4
-            mode = max(0, lage - 4)
-            call make_uv_sample_map(stored, merge(UV_COLOR_SRGB, UV_COLOR_NUMERIC, lage == 3), WRAPS(:, lage), nearest, &
+        do variant = 1, 7
+            nearest = variant /= 4
+            mode = max(0, variant - 4)
+            call make_uv_sample_map(stored, merge(UV_COLOR_SRGB, UV_COLOR_NUMERIC, variant == 3), WRAPS(:, variant), nearest, &
                                     map, error)
-            call check(len(error) == 0, 'Karte des Orakels ' // trim(CASE_NAMES(lage)))
+            call check(len(error) == 0, 'Karte des Orakels ' // trim(CASE_NAMES(variant)))
             do i = 1, CASES
                 sets(i) = given(i)
                 sets(i)%uv(:, 0) = [inside(MAP_W), inside(MAP_H)]
@@ -645,8 +645,8 @@ contains
             call upload_floats(device, case_buffer, case_values)
             map_sampler_for: block
                 type(c_ptr) :: sampler
-                sampler = make_sampler(WRAPS(1, lage), WRAPS(2, lage), nearest)
-                bound%sampled(1) = merge_ptr(color_map, numeric_map, lage == 3)
+                sampler = make_sampler(WRAPS(1, variant), WRAPS(2, variant), nearest)
+                bound%sampled(1) = merge_ptr(color_map, numeric_map, variant == 3)
                 bound%samplers(1) = sampler
                 probe%counts = int([CASES, program_count, 0, mode], c_int32_t)
                 commands = sdl_acquire_gpu_command_buffer(device)
@@ -664,7 +664,7 @@ contains
                 call evaluate_uv32(programs(p_texel), sets(i), cpu_uv, status, whole=cpu4, texels=map)
                 gpu4 = results(n + 5:n + 8)
                 if (mode == 0) then
-                    if (lage == 3) then
+                    if (variant == 3) then
                         worst_color = max(worst_color, maxval(abs(gpu4 - cpu4)))
                     else if (nearest) then
                         if (any(gpu4 /= cpu4)) differ = differ + 1
@@ -672,7 +672,7 @@ contains
                         worst_linear = max(worst_linear, maxval(abs(gpu4 - cpu4)))
                     end if
                 end if
-                if (.not. nearest .or. lage == 3) cycle
+                if (.not. nearest .or. variant == 3) cycle
                 ! Vektortexel exakt, Höhenversatz in ULP; das Fehlerergebnis gleich.
                 if (mode == 0) then
                     n = RESULT_FLOATS * ((p_w9 - 1) * CASES + i - 1)
@@ -695,7 +695,7 @@ contains
                     end if
                 end if
             end do
-            call check(differ == 0, 'sample: ' // trim(CASE_NAMES(lage)) // ' wie das Orakel')
+            call check(differ == 0, 'sample: ' // trim(CASE_NAMES(variant)) // ' wie das Orakel')
             if (differ > 0) print '(a, i0, a)', 'uv_program_gpu_check: ', differ, ' Abweichungen'
         end do
         call check(worst_linear <= 5.0e-3_c_float, 'sample linear: höchstens 5e-3 (Festkommagewichte)')

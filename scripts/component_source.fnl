@@ -18,17 +18,19 @@
 (fn strip [source]
   (if (and (= (type source) :string) (= (source:sub 1 1) "@")) (source:sub 2) source))
 
+(fn exists? [file]
+  (let [handle (io.open file "rb")]
+    (when handle (handle:close))
+    (not= nil handle)))
+
 (fn translated [path]
-  "Der Pfad der Fennel-Quelle zu einer Datei, die die Laufzeit nennt."
+  "Der Pfad der Fennel-Quelle zu einer Datei, die die Laufzeit nennt. Projektskripte übersetzt die Laufzeit nach
+  build/<Projekt>/<Ordner>/<Name>.lua (entity_scripts); ihre Quelle gilt, wenn es sie gibt."
   (let [path (strip (or path ""))
-        (engine-name) (path:match "^build/scripts/(.+)%.lua$")
-        (game name) (path:match "^build/games/([^/]+)/scripts/(.+)%.lua$")
-        (application name) (path:match "^build/applications/([^/]+)/scripts/(.+)%.lua$")
-        (convert name) (path:match "^build/games/([^/]+)/convert/(.+)%.lua$")]
+        engine-name (path:match "^build/scripts/(.+)%.lua$")
+        project-name (path:match "^build/(.+)%.lua$")]
     (if engine-name (.. "scripts/" engine-name ".fnl")
-        game (.. "games/" game "/scripts/" name ".fnl")
-        application (.. "applications/" application "/scripts/" name ".fnl")
-        convert (.. "games/" convert "/convert/" name ".fnl")
+        (and project-name (exists? (.. project-name ".fnl"))) (.. project-name ".fnl")
         path)))
 
 (fn open-text [file]

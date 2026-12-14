@@ -81,7 +81,7 @@ program truetype_check
     junk(1:4) = int([iachar("O"), iachar("T"), iachar("T"), iachar("O")], c_int8_t)
     call broken%load_bytes(junk, error)
     call check("PostScript-Umrisse werden beim Namen genannt", .not. broken%ready .and. index(error, "PostScript") > 0)
-    call broken%load("assets/fonts/gibt_es_nicht.ttf", error)
+    call broken%load("assets/fonts/does_not_exist.ttf", error)
     call check("eine fehlende Datei auch", .not. broken%ready .and. len(error) > 0)
 
     ! Alte Schriftdateien: Zuordnungen in den Formaten 0 und 6 und Teile, die über Punktnummern sitzen. Geprüft an

@@ -171,14 +171,14 @@
       (let [name (ffi.string (c.engine_key_name code))]
         (when (not= name "") name)))))
 
-(fn char-scancode [zeichen]
+(fn char-scancode [character]
   "SDL-Scancode des Tastaturplatzes, auf dem die aktuelle Belegung dieses Zeichen ohne Umschalter hat (etwa \"z\");
   nil, wenn die Belegung keinen Platz dafür kennt oder das Zeichen nur mit Umschalt/AltGr erzeugt (\"!\" ist
   Umschalt+1). Grundlage der Quellenform [:char \"z\"] in actions.fnl: Sie bindet das Zeichen, nicht den US-Platz;
   fehlt ein lateinischer Buchstabe ganz, bindet actions.fnl seinen Platz der US-Belegung. Liest die Belegung bei
   jedem Aufruf neu (nur beim Binden, nicht je Schritt)."
-  (when (and (= (type zeichen) :string) (= (length zeichen) 1))
-    (let [byte (string.byte zeichen)]
+  (when (and (= (type character) :string) (= (length character) 1))
+    (let [byte (string.byte character)]
       (when (and byte (>= byte 32) (<= byte 126))
         (let [code (c.engine_key_scancode byte)]
           (when (>= code 0) code))))))

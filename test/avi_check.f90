@@ -85,7 +85,7 @@ program avi_check
     call write_file(whole)
     call other%open(BROKEN, error)
     call check("ohne die Kennung RIFF auch nicht", .not. other%ready)
-    call other%open("assets/videos/gibt_es_nicht.avi", error)
+    call other%open("assets/videos/does_not_exist.avi", error)
     call check("eine fehlende Datei wird gemeldet", .not. other%ready .and. len(error) > 0)
     call movie%close()
     call check("nach dem Schließen ist nichts mehr da", .not. movie%ready .and. movie%frame_count == 0)

@@ -913,11 +913,11 @@
     (each [_ known (ipairs before)] (when (not (. used known)) (scripted.detach known)))
     (when entity (scripted.order-entity entity node.behaviors))))
 
-(fn opening-stand-of [options node part]
-  (let [stand options.opening-stand
-        saved-part (and (= (type stand) :table) (. stand part))]
+(fn opening-state-of [options node part]
+  (let [opening options.opening-state
+        saved-part (and (= (type opening) :table) (. opening part))]
     (when (= (type saved-part) :table)
-      (. saved-part (if (and (= (type stand.ids) :number) (>= stand.ids 1)) (node-label node) node.name)))))
+      (. saved-part (if (and (= (type opening.ids) :number) (>= opening.ids 1)) (node-label node) node.name)))))
 
 (fn settle-audio [instance node entity old saved]
   "Der Klang der Entity (Komponente audio, entity_audio.fnl): eine bestehende Komponente bleibt mit ihrem Exemplar und
@@ -1174,7 +1174,7 @@
           (when (not kept) (table.insert arrivals [thing node])))
         (settle-extras instance node entity (and (not gone) old) arrivals)
         (settle-script instance node entity (and (not gone) old) arrivals)
-        (settle-audio instance node entity (and (not gone) old) (opening-stand-of options node :audios))
+        (settle-audio instance node entity (and (not gone) old) (opening-state-of options node :audios))
         (settle-timeline instance node entity (and (not gone) old))
         ;; Komponente effect (entity_effects.fnl): ein unveränderter Effekt bleibt, sonst endet er und ein neuer
         ;; entsteht; an einer vom Spiel entfernten Entity endet er.
@@ -1268,14 +1268,14 @@
                                                            :scale node.scale :camera false :lights options.lights
                                                            :body options.body :lod options.lod :occluders options.occluders :nested true
                                                            :defer-ready options.defer-ready
-                                                           :opening-stand (opening-stand-of options node :children)
+                                                           :opening-state (opening-state-of options node :children)
                                                            :preview-timeline options.preview-timeline
                                                            :view-models options.view-models :baking options.baking}))]
               (set node.child child)
               ;; defer-ready gilt nur für dieses Aufstellen, nicht für ein späteres renew am Kind.
               (when (and child child.options)
                 (set child.options.defer-ready nil)
-                (set child.options.opening-stand nil))
+                (set child.options.opening-state nil))
               (when child
                 (table.insert instance.children child)
                 (tset instance.by-name node.name child)
@@ -1406,7 +1406,7 @@
              instance (empty-scene)]
          (when saved
            (set options.defer-ready true)
-           (set options.opening-stand saved))
+           (set options.opening-state saved))
          (when (fill instance path options)
            (when (not options.nested) (table.insert live instance))
            (when saved
@@ -1414,7 +1414,7 @@
              ;; Mover, Köpfe und noch einmal die Felder, falls ready sie überschrieben hat. Ein Fehler im Abzug lässt
              ;; die Szene stehen und gibt sie zurück, mit Meldung.
              (set options.defer-ready nil)
-             (set options.opening-stand nil)
+             (set options.opening-state nil)
              (let [snapshots (require :snapshots)
                    (fields-ok fields-problem) (pcall snapshots.restore-fields-of instance saved)
                    _ (scripted.run-ready)

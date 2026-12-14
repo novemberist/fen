@@ -68,8 +68,8 @@
     (check "after nach genau 30 Schritten" (= state.after 32))
     (check "every lief alle 15 Schritte" (= state.ticks 2))
     (check "cancel bricht ab" (timers.cancel state.every))
-    (let [(stand missing) (timers.capture-timers)]
-      (set state.saved (saves.decode (saves.encode stand 1)))
+    (let [(snapshot missing) (timers.capture-timers)]
+      (set state.saved (saves.decode (saves.encode snapshot 1)))
       (check "im Stand fehlen nur die Zeitgeber mit Funktionen" (= missing 0)))
     (timers.restore-timers [])
     (timers.restore-timers state.saved))

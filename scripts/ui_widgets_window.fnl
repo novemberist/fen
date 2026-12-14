@@ -767,8 +767,8 @@
     (each [_ button (ipairs buttons)]
       (let [kind (or button.kind :normal)
             role (if (= kind :primary) :button-primary :button)
-            box-id (.. prefix ".knopf-" (length entry.buttons))
-            label-id (.. prefix ".knopf-text-" (length entry.buttons))
+            box-id (.. prefix ".button-" (length entry.buttons))
+            label-id (.. prefix ".button-text-" (length entry.buttons))
             box (ui.build-under
                  [:box {:id box-id :style role :layout :stack :align :center
                         :pointer {:hit true} :focusable true}

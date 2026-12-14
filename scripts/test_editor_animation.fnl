@@ -59,7 +59,7 @@
     ;; Zeitleiste: offen über denselben Weg wie Schnellöffnen; die Lampe gewählt, die Raute ihrer Farbe.
     (k.wait-for "Szene offen" (fn [] (?. (app.scene-state) :ui :tree)))
     (k.later (fn [] (app.open-document TIMELINE)))
-    (k.wait-for "Zeitleiste offen" (fn [] (has? (timeline-text) "track tor transform.rotation")))
+    (k.wait-for "Zeitleiste offen" (fn [] (has? (timeline-text) "track gate transform.rotation")))
     (k.later (fn [] (set before (timeline-text)) (app.scene-select "lamp")))
     (k.wait-for "Inspektor der Lampe" (fn [] (let [insp (inspector)] (and insp (editor-widgets.find-row insp :light :color)))))
     (k.later (fn [] (let [insp (inspector)]

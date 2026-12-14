@@ -611,11 +611,11 @@
             ;; das ganze Gedächtnis, still.
             _ (when remembered
                 (set world.cell-options.defer-ready true)
-                (set world.cell-options.opening-stand remembered))
+                (set world.cell-options.opening-state remembered))
             (ok instance) (pcall scenes.instantiate-nodes cell.nodes world.cell-options)]
         ;; Auch nach einem Fehler nicht stehen lassen: Sonst wartete ready der nächsten Kacheln.
         (set world.cell-options.defer-ready nil)
-        (set world.cell-options.opening-stand nil)
+        (set world.cell-options.opening-state nil)
         (when (not ok) (error instance 0))
         (when remembered
           (snapshots.restore-fields-of instance remembered)

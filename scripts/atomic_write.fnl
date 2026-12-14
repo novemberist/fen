@@ -60,15 +60,15 @@ int mkdir(const char *, unsigned int); int link(const char *, const char *);")
     (if reason (values nil reason) true)))
 
 ;; Längste Namenskomponente (NAME_MAX, Bytes). Eine Nebendatei, die neben einem langen Namen länger würde, heißt kurz
-;; `.<prozess>.<zähler>.neu` im selben Ordner (wie scratch_files.f90); sonst scheiterte das Speichern einer Datei mit
+;; `.<prozess>.<zähler>.new` im selben Ordner (wie scratch_files.f90); sonst scheiterte das Speichern einer Datei mit
 ;; einem Namen ab rund 240 Bytes.
 (local NAME_MAX 255)
 
 (fn scratch-name [target]
-  "Ein neuer Name im Ordner des Ziels: `<ziel>.<prozess>.<zähler>.neu`, an der Grenze NAME_MAX
-  `<ordner>/.<prozess>.<zähler>.neu`."
+  "Ein neuer Name im Ordner des Ziels: `<ziel>.<prozess>.<zähler>.new`, an der Grenze NAME_MAX
+  `<ordner>/.<prozess>.<zähler>.new`."
   (set serial (+ serial 1))
-  (let [suffix (.. "." (ffi.C.getpid) "." serial ".neu")
+  (let [suffix (.. "." (ffi.C.getpid) "." serial ".new")
         (folder base) (target:match "^(.*/)([^/]*)$")]
     (if (> (+ (length (or base target)) (length suffix)) NAME_MAX)
         (.. (or folder "") suffix)
@@ -273,7 +273,7 @@ int mkdir(const char *, unsigned int); int link(const char *, const char *);")
 ;; Getrennte Schritte für eine Veröffentlichung mit mehreren Dateien (Material als Bild speichern). prepare
 ;; schreibt den neuen Inhalt in eine eigene Nebendatei und merkt Rechte und Identität (Gerät, Inode) des alten Ziels;
 ;; publish benennt erst danach um, wenn das Ziel noch dasselbe ist. Der Nebendateiname wird wie in scratch_files.f90
-;; an der Grenze einer Namenskomponente (NAME_MAX, 255 Bytes) zu `.<prozess>.<zähler>.neu` im selben Ordner gekürzt,
+;; an der Grenze einer Namenskomponente (NAME_MAX, 255 Bytes) zu `.<prozess>.<zähler>.new` im selben Ordner gekürzt,
 ;; wie für jede Nebendatei (scratch-name).
 (fn short-scratch-name [target] (scratch-name target))
 

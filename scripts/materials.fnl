@@ -664,7 +664,7 @@
     (free-programs (. state.programs key) {})
     (tset state.programs key nil)))
 
-(fn gather [place out stands]
+(fn gather [place out views]
   "Sammelt die Regeln vor dem Bau. Bei einem fehlerhaften Material gilt dessen gezeigte Fassung."
   (when place
     (let [model place.name
@@ -673,13 +673,13 @@
           collect-file
           (fn [file path where base]
             (let [name (file:sub 1 -10)
-                  stand (?. stands name)
-                  chain (when (not stand) (chain-of path where base))
-                  document (if stand stand.document (and chain chain.merged))]
+                  view (?. views name)
+                  chain (when (not view) (chain-of path where base))
+                  document (if view view.document (and chain chain.merged))]
               (tset seen name true)
               (when (and document (has-rules? document))
-                (let [link (if stand stand.link (link-at model name place))
-                      compiled (if stand stand.compiled (when (graph-compiler.has-graph? document) (compiled-of document link)))]
+                (let [link (if view view.link (link-at model name place))
+                      compiled (if view view.compiled (when (graph-compiler.has-graph? document) (compiled-of document link)))]
                   (tset out.links name link)
                   (collect-rules out name document compiled)))))]
       (each [file (pairs local-files)]
@@ -688,9 +688,9 @@
         (when (not (. local-files file))
           (collect-file file (. state.index.names file 1))))
       ;; Eine kaputte gemeinsame Datei steht gegebenenfalls nicht in shared-rules.
-      (each [name stand (pairs (or stands {}))]
-        (when (and (not (. seen name)) stand.document (has-rules? stand.document))
-          (collect-rules out name stand.document stand.compiled))))))
+      (each [name view (pairs (or views {}))]
+        (when (and (not (. seen name)) view.document (has-rules? view.document))
+          (collect-rules out name view.document view.compiled))))))
 
 (fn prepare-load [model loaded]
   "Vor dem Laden gelten die Skriptregeln, darüber die Materialdateien. Ein nacktes Modell braucht kein Buch."
@@ -1021,7 +1021,7 @@
 ;;; stammen. F6 vergleicht immer damit, nie mit „zuletzt gelesen“. Die Übersetzung ist festgehalten: compiled-of
 ;;; ersetzt sie nach einer geänderten Knotengruppe am selben Dokument.
 
-(local EMPTY (mt.read-text "material 1\n" "leer"))
+(local EMPTY (mt.read-text "material 1\n" "empty"))
 
 (fn shown-of [model]
   "Je Modellplatz die zuletzt übernommenen Stände seiner Materialien."
@@ -1036,7 +1036,7 @@
   (when (next state.timed)
     (let [held {}]
       (each [_ shown (pairs (or state.shown {}))]
-        (each [_ stand (pairs shown.by)] (when stand.compiled (tset held stand.compiled true))))
+        (each [_ view (pairs shown.by)] (when view.compiled (tset held view.compiled true))))
       (each [_ look (pairs (or (?. (rawget _G :__engine-decal-materials) :looks) {}))]
         (when look (tset held look.compiled true)))
       (each [key list (pairs (or state.programs {}))]
@@ -1067,7 +1067,7 @@
       (tset state.shown key nil)
       previous)))
 
-(fn stand-of [document link entry snapshot]
+(fn view-of [document link entry snapshot]
   "Der Stand aus einem Dokument (nil: keine Datei); was nicht wirkt (Oberfläche gelöst, Decal), zeigt die Modelldatei."
   (let [live (if (active-material? document) document EMPTY)]
     {:document (or document false) : live : link :chain (?. entry :chain) :path (?. entry :path)
@@ -1086,10 +1086,10 @@
 ;; Die Zeilen, die apply-rules als Regel vor dem Laden setzt: Wer dort eine ergänzt, ergänzt sie hier.
 (local RULE-LINES {:derived true :parallax true :height true :sampler true})
 
-(fn structure-of [stand derived]
+(fn structure-of [view derived]
   "Die Bauangaben eines Stands als Text: alles, was nur ein Bau zeigt (apply-rules). derived: Der Teil
   trägt abgeleitete Karten, gleich woher die Regel kommt."
-  (let [{:live document : compiled} stand
+  (let [{:live document : compiled} view
         rules (icollect [_ line (ipairs document.lines)] (when (. RULE-LINES line.name) (line-signature line)))]
     (table.sort rules)
     (table.concat
@@ -1113,7 +1113,7 @@
   wenn die Bauangaben der Datei von ihm abweichen oder sie kaputt ist; entry bekommt sein Dokument. Liefert das Glied und die
   Übersetzung, nach der die Werte gehen; lässt sich die Datei nicht übersetzen, false und den Grund."
   (let [held (. shown.by entry.material)
-        (ok new) (if (and held shown.renewed) (values true held) (pcall stand-of entry.document link entry))]
+        (ok new) (if (and held shown.renewed) (values true held) (pcall view-of entry.document link entry))]
     (if (not ok) (values link false new)
         (and held (or shown.renewed (faulty? entry) (not (same-structure? model entry.material held new))))
         (do (set entry.document (or held.document nil)) (values held.link held.compiled))
@@ -1126,8 +1126,8 @@
     (each [_ entry (ipairs (if place (part-entries-of place false snapshot) []))]
       (when (not (. shown.by entry.material))
         (tset shown.by entry.material
-              (if (?. record :bare) (stand-of nil)
-                  (stand-of entry.document (or (?. record :applied-links entry.material) entry.link) entry snapshot)))))))
+              (if (?. record :bare) (view-of nil)
+                  (view-of entry.document (or (?. record :applied-links entry.material) entry.link) entry snapshot)))))))
 
 (fn after-load [given cached known-place]
   "Einmal je Laden eines Modells; Freigeben und neu Laden wendet wieder an. Die Uhren der time-Knoten prüft jeder Aufruf:
@@ -1170,15 +1170,15 @@
                                link (active-material? entry.document))
                       (tset applied entry.material link))
                     (when (not= compiled false)
-                      (let [stand (. shown.by entry.material)
+                      (let [view (. shown.by entry.material)
                             scroll (scroll-of entry.document)]
                         ;; Ein nur aufgeschriebener Stand (Vorladen) hat noch keinen angewandten UV-Wert.
-                        (set stand.scroll old-scroll)
+                        (set view.scroll old-scroll)
                         (when (and (or scroll old-scroll)
                                    (or (not= (?. scroll 1) (?. old-scroll 1))
                                        (not= (?. scroll 2) (?. old-scroll 2)))
                                    (safely (or entry.path model) apply-scroll state.engine model entry.material scroll))
-                          (set stand.scroll scroll))))))))))
+                          (set view.scroll scroll))))))))))
         (set record.reading nil)
         (set record.applied-links (when (next applied) applied))))))
 
@@ -1206,7 +1206,7 @@
   {:engine state.engine :key-of model-key :layers state.layers :links state.details
    :decal-path (fn [id] (let [decals (decal-module)] (and decals (decals.path-of id))))})
 
-(fn values-of [model name stand]
+(fn values-of [model name view]
   "Vergleicht die Wirkung der Wertsetzer, einschließlich UV-Versatz und Bauwerten abgeleiteter Karten."
   (let [calls []
         engine state.engine
@@ -1219,35 +1219,35 @@
                                   (= nil (pick-values 1 ...))))
                     (table.insert calls (.. key (graph-compiler.signature [...])))))
                 (. engine key)))})]
-    (apply-properties recorder model name stand.live true)
-    (apply-surface recorder model name stand.live stand.compiled true nil stand.compiled)
-    (apply-scroll recorder model name (scroll-of stand.live))
+    (apply-properties recorder model name view.live true)
+    (apply-surface recorder model name view.live view.compiled true nil view.compiled)
+    (apply-scroll recorder model name (scroll-of view.live))
     (table.concat calls "\0")))
 
-(fn untranslated? [stand]
+(fn untranslated? [view]
   "Ein Graph mit Übersetzungsfehler, auch aus einer kaputten oder fehlenden Knotengruppe, gilt wie eine mit Meldung
   gelesene Datei. Kein solcher Fehler ist ein Kabel, das allein wegen der wirksamen Mischart fällt
   (:context, depth-fade an einer deckenden glb): Die Datei ist heil, ein frisches Laden zeigt dieselbe Übersetzung
   (scene_depth, Fall reapply)."
-  (and stand.compiled
-       (accumulate [bad false _ problem (ipairs stand.compiled.errors) &until bad] (not problem.context))))
+  (and view.compiled
+       (accumulate [bad false _ problem (ipairs view.compiled.errors) &until bad] (not problem.context))))
 
 (fn spoiled? [chain compiled]
   "Ob ein Decal-Kandidat abgelehnt wird, nach der Regel der Modelle (faulty?, untranslated?). Das
   Dokument ist wie bei Modellen das zusammengelegte: Es trägt die Widersprüche über die Kette (orm-notes)."
   (or (faulty? {: chain :document chain.merged}) (untranslated? {: compiled})))
 
-(fn target-stands [place shown due]
+(fn target-views [place shown due]
   (let [targets {}]
     (var changed false)
     (each [_ entry (ipairs (if place (part-entries-of place true) []))]
       (let [name entry.material]
         (when (not (. targets name))
-          (let [old (or (. shown.by name) (stand-of nil))
+          (let [old (or (. shown.by name) (view-of nil))
                 link (and (active-material? entry.document)
                           (if (and (not due) (active-material? old.document)) old.link (link-at place.name name place)))
-                stand (when (not (faulty? entry)) (stand-of entry.document link entry))
-                new (if (or (not stand) (untranslated? stand)) old stand)]
+                view (when (not (faulty? entry)) (view-of entry.document link entry))
+                new (if (or (not view) (untranslated? view)) old view)]
             (set new.scroll old.scroll)
             (tset targets name new)
             (when (and (not changed)
@@ -1261,22 +1261,22 @@
 
 (fn same-input? [before after]
   (and before
-       (accumulate [same true name stand (pairs after) &until (not same)]
+       (accumulate [same true name view (pairs after) &until (not same)]
          (let [old (. before name)]
-           (and old (= old.document stand.document) (= old.compiled stand.compiled)
-                (= (link-print old.link) (link-print stand.link)))))
+           (and old (= old.document view.document) (= old.compiled view.compiled)
+                (= (link-print old.link) (link-print view.link)))))
        (accumulate [same true name (pairs before) &until (not same)] (not= (. after name) nil))))
 
 (fn affected? [key due changed]
   (or (. state.ordered key) due changed))
 
 (fn apply-targets [model key targets]
-  (each [name stand (pairs targets)]
-    (when stand.document
-      (apply-values model name stand.document (or stand.path model) stand.compiled key)
-      (let [scroll (scroll-of stand.live)]
+  (each [name view (pairs targets)]
+    (when view.document
+      (apply-values model name view.document (or view.path model) view.compiled key)
+      (let [scroll (scroll-of view.live)]
         (when scroll (apply-scroll state.engine model name scroll))
-        (set stand.scroll scroll)))))
+        (set view.scroll scroll)))))
 
 (fn renew [run group]
   "Schließt genau einen Modellplatz ab. Alle Schreibweisen teilen Bau, Rücknahme und Bestellung."
@@ -1284,17 +1284,17 @@
         engine state.engine
         shown (shown-of model)
         place (place-of model)
-        (targets changed) (target-stands place shown due)
+        (targets changed) (target-views place shown due)
         height-due (and (rawget engine :material-file-height)
-                        (accumulate [different false name stand (pairs targets) &until different]
-                     (let [path (and stand.document (mt.value-at stand.document "maps" "height"))]
+                        (accumulate [different false name view (pairs targets) &until different]
+                     (let [path (and view.document (mt.value-at view.document "maps" "height"))]
                        (and (= (type path) :string)
                             (let [(id held) (material-height model name path)] (and id (not= id held)))))))
         ;; Die Umgebung der Datei zeigt einen anderen angenommenen Inhalt als gebaut.
         environment-due (and (rawget engine :model-environment-due?)
-                             (accumulate [different false name stand (pairs targets) &until different]
-                               (let [path (and stand.live (usable stand.live "environment")
-                                               (field stand.live "environment" "path"))]
+                             (accumulate [different false name view (pairs targets) &until different]
+                               (let [path (and view.live (usable view.live "environment")
+                                               (field view.live "environment" "path"))]
                                  (and (= (type path) :string) (engine.model-environment-due? model name path)))))
         image-due (or height-due environment-due)]
 
@@ -1342,7 +1342,7 @@
                   (reject "Neuaufbau nach geänderter Materialdatei gescheitert")))
               (set opened true)
               ;; Ein neuer Bau kann neue Teile enthalten.
-              (when due (set revised (target-stands place shown true)))
+              (when due (set revised (target-views place shown true)))
               (tset state.programs key out.programs)
               (book-lib.silently apply-targets model key revised)
               (when (next out.programs) (set new-layout (params.layout-map model)))
@@ -1377,9 +1377,9 @@
                     (tset run.moved key [old-layout new-layout]))
                   ;; Wie after-load beim frischen Laden: ein Glied je aktivem Material mit angewandten Werten, auch ohne
                   ;; Regelzeile (out.links kennt nur Dateien mit Regeln).
-                  (let [links (collect [name stand (pairs revised)]
-                                (when (and stand.document stand.link (active-material? stand.document))
-                                  (values name stand.link)))]
+                  (let [links (collect [name view (pairs revised)]
+                                (when (and view.document view.link (active-material? view.document))
+                                  (values name view.link)))]
                     (set out.applied (when (next links) links)))
                   (each [_ alias (ipairs names)]
                     (let [record (rules-of alias)]
@@ -1434,7 +1434,7 @@
             book (. state.books group.key)
             record (rules-of group.model)]
         ;; Ohne vorige Materialdatei ist der Vergleichsstand jedes Teils bereits bekannt:
-        ;; target-stands nimmt dafür den leeren Stand und liest die aktuellen Namen und Dateien einmal.
+        ;; target-views nimmt dafür den leeren Stand und liest die aktuellen Namen und Dateien einmal.
         (when (and (not (next shown.by)) (not (?. record :bare))) (note-shown group.model shown record))
         (when book (book-lib.take-initial book))))
     (refresh-reading false)

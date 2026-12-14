@@ -839,7 +839,7 @@ contains
             return
         end if
         write (number, '(f0.2)') bitmap_line
-        key = "bitmap:" // asset_path(path) // ":" // trim(number) // merge(":farbig", ":form  ", bitmap_colored)
+        key = "bitmap:" // asset_path(path) // ":" // trim(number) // merge(":colored", ":shape  ", bitmap_colored)
         if (bitmap_clamped) key = key // ":clamp"
         ! Dasselbe Bild mit anderen Unterschneidungen ist eine andere Schrift.
         if (bitmap_kern_count > 0) then

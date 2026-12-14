@@ -248,23 +248,23 @@
   aus ui_bind) :colors {:track :arc :pointer} :enabled :body-role (Vorgabe :button)."
   (let [opts (or options {})
         (x y w h) (table.unpack (or opts.rect [0 0 SIZE SIZE]))
-        prefix (form.next-prefix :drehregler)
+        prefix (form.next-prefix :knob)
         ids {}
         body-size (- (math.min w h) 6)
         tree [:box {:id (.. prefix ".root") :rect [x y w h] :color [0 0 0 0]
                     :pointer {:hit true :drag true :capture true :wheel true}
                     :focusable true :takes-arrows true}
               [:box {:id (.. prefix ".frame") :style :entry :rect [x y w h] :hidden true :pointer {:ignore true}}]
-              [:box {:id (.. prefix ".koerper") :style (or opts.body-role :button)
+              [:box {:id (.. prefix ".body") :style (or opts.body-role :button)
                      :rect [(+ x 3) (+ y 3) body-size body-size]
                      :pointer {:hit true :drag true :capture true :wheel true}}]
-              [:drawing {:id (.. prefix ".bogen") :rect [x y w h] :pointer {:ignore true}}]]
+              [:drawing {:id (.. prefix ".arc") :rect [x y w h] :pointer {:ignore true}}]]
         root (ui.build-under tree {:parent opts.parent :ids ids :routes (form.routes-under opts.parent)})
-        body (. ids (.. prefix ".koerper"))
+        body (. ids (.. prefix ".body"))
         record (form.store-record :knob prefix
-                                  {:root root :body body :arc (. ids (.. prefix ".bogen"))
+                                  {:root root :body body :arc (. ids (.. prefix ".arc"))
                                    :frame (. ids (.. prefix ".frame")) :focus root
-                                   :elements {root true body true (. ids (.. prefix ".bogen")) true
+                                   :elements {root true body true (. ids (.. prefix ".arc")) true
                                               (. ids (.. prefix ".frame")) true}
                                    :pointers {root true body true}
                                    :pointer-base {root {:hit true :drag true :capture true :wheel true}

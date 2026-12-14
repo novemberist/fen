@@ -19,9 +19,9 @@
       (do (set failed (+ failed 1)) (print (.. "timelines: FEHLER: " text)))))
 
 (fn near? [a b] (and a (< (math.abs (- a b)) 1e-3)))
-(fn gate [] (. state.yard.by-id :tor))
+(fn gate [] (. state.yard.by-id :gate))
 (fn turn [] (math.deg (. engine.rotation-y (engine.slot (gate)))))
-(fn crate-x [] (. engine.position-x (engine.slot (. state.yard.by-id :kiste))))
+(fn crate-x [] (. engine.position-x (engine.slot (. state.yard.by-id :crate))))
 
 (fn ball [id x]
   (.. "entity " id "\n  transform position=" x ",0.5,0\n  model path=assets/models/ball.obj\n"))
@@ -29,15 +29,15 @@
 (fn _G.init []
   (os.execute (.. "mkdir -p " directory))
   (let [handle (assert (io.open scene-path :wb))]
-    (handle:write (.. "scene 1\n" (ball "tor" 0) (ball "kiste" 3)))
+    (handle:write (.. "scene 1\n" (ball "gate" 0) (ball "crate" 3)))
     (handle:close))
   (set state.yard (scenes.instantiate scene-path {:camera false}))
   (check "die Zeitleiste wird gelesen"
          (timelines.define-timeline timeline-path
                                     (.. "timeline 1\nlength 2\n"
-                                        "track tor transform.rotation\n  key at=0 value=0,0,0 ease=linear\n"
+                                        "track gate transform.rotation\n  key at=0 value=0,0,0 ease=linear\n"
                                         "  key at=2 value=0,90,0\n"
-                                        "track kiste transform.position\n  key at=0 value=3,0.5,0 ease=step\n"
+                                        "track crate transform.position\n  key at=0 value=3,0.5,0 ease=step\n"
                                         "  key at=1 value=5,0.5,0\n"
                                         "marker at=1.5 name=Knall\n")))
   (check "das Tor bekommt sie" (timelines.timeline (gate) timeline-path {:scene state.yard :start :script})))

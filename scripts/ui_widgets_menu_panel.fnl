@@ -180,9 +180,9 @@
     (when opts.arrows
       ;; Überlaufpfeile (erst bei Überlauf sichtbar): Treffer mit einem gefüllten Dreieck (7 × 4) darin.
       (each [_ name (ipairs [:up :down])]
-        (table.insert content [:box {:id (id prefix (.. "pfeil-" (tostring name))) :color [0 0 0 0] :rect [0 0 1 1]
+        (table.insert content [:box {:id (id prefix (.. "arrow-" (tostring name))) :color [0 0 0 0] :rect [0 0 1 1]
                                      :layout :stack :hidden true :pointer {:hit true}}
-                               [:box {:id (id prefix (.. "pfeil-" (tostring name) ".form")) :style (or opts.item-role :menu-item)
+                               [:box {:id (id prefix (.. "arrow-" (tostring name) ".form")) :style (or opts.item-role :menu-item)
                                       :form (if (= name :up) :triangle-up :triangle-down) :form-hard true
                                       :width 7 :height 4 :align-x :center :align-y :center
                                       :pointer {:ignore true}}]])))
@@ -236,7 +236,7 @@
         (table.insert records record)))
     {:prefix prefix :plan plan :panel panel :ids ids :rows records :by-element by-element
      :highlight (. ids (id prefix :highlight))
-     :arrow-up (. ids (id prefix :pfeil-up)) :arrow-down (. ids (id prefix :pfeil-down))
+     :arrow-up (. ids (id prefix :arrow-up)) :arrow-down (. ids (id prefix :arrow-down))
      :active 0 :offset 0 :child nil :laid-x nil :laid-offset nil :laid-active nil
      :options (or options {})}))
 

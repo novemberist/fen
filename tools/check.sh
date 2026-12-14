@@ -35,7 +35,8 @@ tree_hash() {
 
 failed=()
 guards() {
-    python3 tools/check_budgets.py ${1:+--times "$1"} > "$out/budgets.log" 2>&1 || failed+=(budgets)
+    # Die Sperrklinke senkt nur im vollen Lauf und im Tageslauf (zweites Argument), nie in Zwischenständen.
+    python3 tools/check_budgets.py ${1:+--times "$1"} ${2:+--lower} > "$out/budgets.log" 2>&1 || failed+=(budgets)
     grep -E '^(FEHLER|Budget gesenkt)' "$out/budgets.log" || true
     python3 tools/check_guides.py > "$out/guides.log" 2>&1 || failed+=(guides)
     python3 tools/check_names.py > "$out/names.log" 2>&1 || failed+=(names)
@@ -118,6 +119,8 @@ done
 
 if [ "$stage" = named ] || [ "$stage" = quick ]; then
     guards
+elif [ "$stage" = full ] || [ "$stage" = daily ]; then
+    guards "$out/times.tsv" lower
 else
     guards "$out/times.tsv"
 fi

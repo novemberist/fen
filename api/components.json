@@ -80,7 +80,7 @@
           "name": "rotation",
           "label-key": "schema.transform.rotation.label",
           "type": "vector3",
-          "unit": "Grad",
+          "unit": "deg",
           "default": [
             0,
             0,
@@ -96,7 +96,7 @@
           "label-key": "schema.transform.scale.label",
           "type": "vector3",
           "uniform": true,
-          "unit": "Faktor",
+          "unit": "factor",
           "default": [
             1,
             1,
@@ -190,7 +190,7 @@
           },
           "numbers": true,
           "min": 0,
-          "unit": "Bildpunkte",
+          "unit": "pixels",
           "default": null,
           "from": {
             "property": "lod"
@@ -457,7 +457,7 @@
           "type": "number",
           "min": 0,
           "max": 1,
-          "unit": "Faktor",
+          "unit": "factor",
           "default": 0,
           "from": {
             "property": "bounce"
@@ -469,7 +469,7 @@
           "label-key": "schema.body.friction.label",
           "type": "number",
           "min": 0,
-          "unit": "Faktor",
+          "unit": "factor",
           "default": 0.5,
           "from": {
             "property": "friction"
@@ -545,7 +545,7 @@
           "type": "angle",
           "min": 0,
           "max": 85,
-          "unit": "Grad",
+          "unit": "deg",
           "default": 0,
           "from": {
             "property": "walkable-slope"
@@ -643,7 +643,7 @@
           "type": "angle",
           "min": 0,
           "max": 90,
-          "unit": "Grad",
+          "unit": "deg",
           "default": 0,
           "from": {
             "light": "inner"
@@ -662,7 +662,7 @@
           "type": "angle",
           "min": 0,
           "max": 90,
-          "unit": "Grad",
+          "unit": "deg",
           "default": 45,
           "from": {
             "light": "outer"
@@ -776,7 +776,7 @@
           "type": "number",
           "min": 0,
           "max": 1,
-          "unit": "Faktor",
+          "unit": "factor",
           "default": 0,
           "from": {
             "light": "distance-depth"
@@ -787,7 +787,7 @@
           "name": "angle-count",
           "label-key": "schema.light.angle-count.label",
           "type": "number",
-          "unit": "Faktor",
+          "unit": "factor",
           "default": 0,
           "from": {
             "light": "angle-count"
@@ -811,7 +811,7 @@
           "type": "number",
           "min": 0,
           "max": 1,
-          "unit": "Faktor",
+          "unit": "factor",
           "default": 0,
           "from": {
             "light": "angle-depth"
@@ -874,7 +874,7 @@
           "type": "angle",
           "min": 1,
           "max": 179,
-          "unit": "Grad",
+          "unit": "deg",
           "default": 51.5662,
           "from": {
             "camera": "fov"
@@ -989,7 +989,7 @@
           "label-key": "schema.terrain.tiles.label",
           "type": "number",
           "min": 0,
-          "unit": "Faktor",
+          "unit": "factor",
           "default": 1,
           "from": {
             "property": "tiles"
@@ -1001,7 +1001,7 @@
           "label-key": "schema.terrain.detail.label",
           "type": "number",
           "min": 0,
-          "unit": "Faktor",
+          "unit": "factor",
           "default": 0,
           "from": {
             "property": "detail"
@@ -1052,7 +1052,7 @@
           "type": "angle",
           "min": 0,
           "max": 90,
-          "unit": "Grad",
+          "unit": "deg",
           "default": 0,
           "from": {
             "property": "angle"
@@ -1126,7 +1126,7 @@
           "label-key": "schema.scatter.min-scale.label",
           "type": "number",
           "min": 0,
-          "unit": "Faktor",
+          "unit": "factor",
           "default": 0.8,
           "from": {
             "property": "min-scale"
@@ -1138,7 +1138,7 @@
           "label-key": "schema.scatter.max-scale.label",
           "type": "number",
           "min": 0,
-          "unit": "Faktor",
+          "unit": "factor",
           "default": 1.2,
           "from": {
             "property": "max-scale"
@@ -1151,7 +1151,7 @@
           "type": "angle",
           "min": 0,
           "max": 90,
-          "unit": "Grad",
+          "unit": "deg",
           "default": 40,
           "from": {
             "property": "slope"
@@ -1199,7 +1199,7 @@
           "type": "number",
           "min": 0,
           "max": 1,
-          "unit": "Faktor",
+          "unit": "factor",
           "default": 0.8,
           "from": {
             "property": "clump-strength"
@@ -1224,7 +1224,7 @@
           "type": "number",
           "min": 0,
           "max": 1,
-          "unit": "Faktor",
+          "unit": "factor",
           "default": 0.5,
           "from": {
             "property": "variation"
@@ -1237,7 +1237,7 @@
           "type": "number",
           "min": 0,
           "max": 1,
-          "unit": "Faktor",
+          "unit": "factor",
           "default": 0.35,
           "from": {
             "property": "foot"
@@ -1284,7 +1284,7 @@
           "type": "angle",
           "min": 0,
           "max": 90,
-          "unit": "Grad",
+          "unit": "deg",
           "default": 0,
           "from": {
             "property": "min-slope"
@@ -1327,7 +1327,7 @@
           "label-key": "schema.scatter-kind.weight.label",
           "type": "number",
           "min": 0,
-          "unit": "Faktor",
+          "unit": "factor",
           "default": 1,
           "from": {
             "property": "weight"
@@ -1351,7 +1351,7 @@
           "label-key": "schema.scatter-kind.min-scale.label",
           "type": "number",
           "min": 0,
-          "unit": "Faktor",
+          "unit": "factor",
           "default": null,
           "from": {
             "property": "min-scale"
@@ -1363,7 +1363,7 @@
           "label-key": "schema.scatter-kind.max-scale.label",
           "type": "number",
           "min": 0,
-          "unit": "Faktor",
+          "unit": "factor",
           "default": null,
           "from": {
             "property": "max-scale"
@@ -1376,7 +1376,7 @@
           "type": "angle",
           "min": 0,
           "max": 90,
-          "unit": "Grad",
+          "unit": "deg",
           "default": null,
           "from": {
             "property": "slope"
@@ -1412,7 +1412,7 @@
           "type": "number",
           "min": 0,
           "max": 1,
-          "unit": "Faktor",
+          "unit": "factor",
           "default": null,
           "from": {
             "property": "clump-strength"
@@ -1437,7 +1437,7 @@
           "type": "number",
           "min": 0,
           "max": 1,
-          "unit": "Faktor",
+          "unit": "factor",
           "default": null,
           "from": {
             "property": "variation"
@@ -1450,7 +1450,7 @@
           "type": "number",
           "min": 0,
           "max": 1,
-          "unit": "Faktor",
+          "unit": "factor",
           "default": null,
           "from": {
             "property": "foot"
@@ -1497,7 +1497,7 @@
           "type": "angle",
           "min": 0,
           "max": 90,
-          "unit": "Grad",
+          "unit": "deg",
           "default": null,
           "from": {
             "property": "min-slope"
@@ -1665,7 +1665,7 @@
             "128",
             "256"
           ],
-          "unit": "Bildpunkte",
+          "unit": "pixels",
           "default": "128",
           "from": {
             "property": "reflection-probe-resolution"
@@ -1716,7 +1716,7 @@
           "name": "speed",
           "label-key": "schema.animation.speed.label",
           "type": "number",
-          "unit": "Faktor",
+          "unit": "factor",
           "default": 1,
           "from": {
             "property": "animation-speed"
@@ -1798,7 +1798,7 @@
           "name": "speed",
           "label-key": "schema.timeline.speed.label",
           "type": "number",
-          "unit": "Faktor",
+          "unit": "factor",
           "default": 1,
           "min": 0,
           "from": {
@@ -1836,7 +1836,7 @@
           "name": "volume",
           "label-key": "schema.audio.volume.label",
           "type": "number",
-          "unit": "Faktor",
+          "unit": "factor",
           "default": 1,
           "min": 0,
           "max": 2,
@@ -1849,7 +1849,7 @@
           "name": "pitch",
           "label-key": "schema.audio.pitch.label",
           "type": "number",
-          "unit": "Faktor",
+          "unit": "factor",
           "default": 1,
           "min": 0.25,
           "max": 4,
@@ -1979,7 +1979,7 @@
           "name": "size",
           "label-key": "schema.effect.size.label",
           "type": "number",
-          "unit": "Faktor",
+          "unit": "factor",
           "default": 1,
           "min": 0.05,
           "max": 20,

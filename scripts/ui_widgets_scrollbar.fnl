@@ -207,8 +207,8 @@
         parent (or opts.parent (engine.element-parent target))
         prefix (next-prefix)
         ids {}
-        track-id (.. prefix ".spur")
-        thumb-id (.. prefix ".griff")
+        track-id (.. prefix ".track")
+        thumb-id (.. prefix ".thumb")
         bar-width (if (= opts.bar-width nil) (metrics.get :scrollbar-width) opts.bar-width)]
     ;; Die Bahn nimmt auch das Rad: Über ihr rollt das Ziel wie über dem Inhalt.
     (ui.build-under [:box {:id track-id :style :scrollbar-track

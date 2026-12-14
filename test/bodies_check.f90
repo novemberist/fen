@@ -854,7 +854,7 @@ contains
         integer, intent(out) :: differing
 
         real(c_float) :: place(3, N), pace(3, N), now(TRACED)
-        integer :: stand(N), ground(N), frame, slot
+        integer :: footings(N), ground(N), frame, slot
 
         call stage(course)
         do frame = 1, save_at
@@ -864,7 +864,7 @@ contains
         do slot = 1, N
             place(:, slot) = [px(slot), py(slot), pz(slot)]
             pace(:, slot) = [world%velocity_x(slot), world%velocity_y(slot), world%velocity_z(slot)]
-            stand(slot) = world%footing(slot)
+            footings(slot) = world%footing(slot)
             ground(slot) = world%ground_surface(slot)
         end do
         do frame = 1, SPAN
@@ -880,7 +880,7 @@ contains
             world%velocity_x(slot) = pace(1, slot)
             world%velocity_y(slot) = pace(2, slot)
             world%velocity_z(slot) = pace(3, slot)
-            if (with_footing) call world%restore_footing(slot, stand(slot), ground(slot))
+            if (with_footing) call world%restore_footing(slot, footings(slot), ground(slot))
         end do
         differing = 0
         do frame = 1, SPAN

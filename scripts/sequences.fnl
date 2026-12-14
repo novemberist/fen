@@ -64,7 +64,7 @@
 (fn color-key [color]
   "Eine Farbe als Teil eines Schlüssels: ihre Zahlen, true für die des Themas, sonst ein Strich."
   (if (= (type color) :table) (table.concat color ",")
-      color "thema"
+      color "theme"
       "-"))
 
 (fn caption-for [o]

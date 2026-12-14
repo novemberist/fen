@@ -8,9 +8,9 @@ program fen
     use :: audio_output, only: audio_record, audio_set_device_buffer, audio_streaming
     use :: parallel, only: set_thread_count, thread_count
     use :: project, only: PROJECT_FILE, game_project, read_project, set_game_root, &
-        set_start_scene_override, background_fps_default, canonical_directory, choose_write_root, &
+        set_start_scene_override, canonical_directory, choose_write_root, &
         enter_engine_root, normalized_absolute, set_environment, unset_environment, switch_on, &
-        dev_key_rule, APPLICATION_BACKGROUND_FPS
+        dev_key_rule
     use :: engine_views, only: views_any_ready, views_refs
     use :: api_views, only: views_fit_boxes
     use :: engine_reflection_probes, only: shown_array, shown_info, shown_rows, reflection_probes_quiet
@@ -70,10 +70,10 @@ program fen
     ! So viele Millisekunden ruht ein lauschender Lauf ohne Aufsicht je Bild, solange die Zeit steht: Sonst zeichnete
     ! er in der Pause Hunderte gleicher Bilder je Sekunde, während er auf die nächste Anfrage wartet.
     integer, parameter :: LISTEN_REST = 5
-    ! Bildrate: Die Vorgabe von background-fps kommt aus project.f90; Bilder je Sekunde, mit denen die Schleife läuft, solange nichts
+    ! Bildrate: background-fps des Editors (Projekte: Vorgabe 0, unverändert); Bilder je Sekunde, mit denen die Schleife läuft, solange nichts
     ! gezeichnet wird (Fenster minimiert oder verdeckt) und kein background-fps gilt; längste Wartezeit am Stück,
     ! bevor der Ton wieder aufgefüllt wird.
-    integer, parameter :: HIDDEN_LOOP_FPS = 60
+    integer, parameter :: EDITOR_BACKGROUND_FPS = 10, HIDDEN_LOOP_FPS = 60
     ! Zeichnen nur bei Änderung (redraw = on-demand): Bilder zum Beruhigen nach der letzten
     ! Änderung, Bilder am Anfang (der Aufbau der Oberfläche braucht einige Durchgänge), Durchgänge je Sekunde im
     ! Ruhezustand (die Spiellogik läuft in festen Schritten weiter) und die kürzeste Wartezeit, die Ereignisse abwartet.
@@ -100,7 +100,7 @@ program fen
         "--no-vsync            nicht auf den Bildaufbau warten (für Zeitmessungen)", &
         "--max-fps n           höchstens n Bilder je Sekunde (0 aus); gilt vor max-fps in project.game, mit VSync das Kleinere", &
         "--background-fps n    n Bilder je Sekunde ohne Eingabefokus des Fensters (0 unverändert); gilt vor", &
-        "                      background-fps in project.game (Vorgabe: Anwendungen 10, Spiele 0)", &
+        "                      background-fps in project.game (Vorgabe 0, im Editor 10)", &
         "--redraw always|on-demand  jedes Bild zeichnen (Vorgabe) oder nur bei Änderung (nicht in festen Schritten);", &
         "                      gilt vor redraw in project.game", &
         "--screenshot datei    am Ende ein Bild der Szene speichern; die Zeit läuft dann in festen Schritten von 1/60 s,", &
@@ -902,14 +902,12 @@ contains
         ok = len(value) - last <= 64 .and. verify(value(last + 1:), LISTEN_CHARACTERS) == 0
     end function listen_value_ok
 
-    ! Legt die geltenden Obergrenzen fest: Befehlszeile vor project.game; background-fps ohne Angabe nach
-    ! background_fps_default (project.f90).
+    ! Legt die geltenden Obergrenzen fest: Befehlszeile vor project.game; background-fps ohne Angabe 0.
     subroutine setup_frame_rate()
 
         max_fps_now = max(settings%max_fps, 0)
         if (max_fps_argument >= 0) max_fps_now = max_fps_argument
-        background_fps_now = background_fps_default(game_directory)
-        if (settings%background_fps >= 0) background_fps_now = settings%background_fps
+        background_fps_now = max(settings%background_fps, 0)
         if (background_fps_argument >= 0) background_fps_now = background_fps_argument
         ! Zeichnen nur bei Änderung: Befehlszeile vor project.game; nie in festen Schritten und ohne Fenster.
         on_demand = settings%redraw == 1
@@ -2073,7 +2071,7 @@ contains
             settings%redraw = 1
             settings%own_frame = .true.
             settings%dev_keys = dev_key_rule("ctrl+shift")
-            settings%background_fps = APPLICATION_BACKGROUND_FPS
+            settings%background_fps = EDITOR_BACKGROUND_FPS
             if (.not. script_explicit) script_source = "scripts/editor.fnl"
         end if
 

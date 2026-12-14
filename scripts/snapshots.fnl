@@ -668,10 +668,10 @@
         (let [name (label node)]
           (when (and node.entity (= (. counts name) 1) (. result.nodes name) (. result.nodes name 1))
             (let [car (vehicles.vehicle-of node.entity)
-                  stand (and car (vehicles.capture-vehicle car true))]
-              (when stand
+                  captured (and car (vehicles.capture-vehicle car true))]
+              (when captured
                 (when (not result.vehicles) (set result.vehicles {}))
-                (tset result.vehicles name stand)))))))))
+                (tset result.vehicles name captured)))))))))
 
 (fn restore-vehicles [list data counts label]
   "Setzt die Fahrzeuge an Objekten der Szene auf ihren Stand aus dem Abzug, nachdem ihre Entities zurückgesetzt
@@ -680,9 +680,9 @@
     (when (and vehicles (= (type data.vehicles) :table))
       (each [_ node (ipairs list)]
         (let [name (label node)
-              stand (and (= (. counts name) 1) node.entity (. data.vehicles name))
-              car (and stand (engine.alive? node.entity) (vehicles.vehicle-of node.entity))]
-          (when car (vehicles.restore-vehicle car stand)))))))
+              captured (and (= (. counts name) 1) node.entity (. data.vehicles name))
+              car (and captured (engine.alive? node.entity) (vehicles.vehicle-of node.entity))]
+          (when car (vehicles.restore-vehicle car captured)))))))
 
 (fn by-name [node] node.name)
 
@@ -779,12 +779,12 @@
       (each [_ node (ipairs list)]
         (let [name (label node)
               child (. entities name)
-              stand (. saved name)
-              parent (and (= (type stand) :table) (. entities stand.parent))]
-          (when (and child parent (or (= stand.bone nil)
-                                      (and (= (type stand.bone) :string) (not (string.find stand.bone "\0" 1 true))))
-                     (= (type stand.matrix) :table) (= (length stand.matrix) 12))
-            (table.insert pending {: child : parent :stand stand}))))
+              captured (. saved name)
+              parent (and (= (type captured) :table) (. entities captured.parent))]
+          (when (and child parent (or (= captured.bone nil)
+                                      (and (= (type captured.bone) :string) (not (string.find captured.bone "\0" 1 true))))
+                     (= (type captured.matrix) :table) (= (length captured.matrix) 12))
+            (table.insert pending {: child : parent :captured captured}))))
       ;; Eine bestehende Dateibindung kann vorübergehend einen Kreis schließen. Sobald ihr Kind umgehängt
       ;; ist, darf die andere Bindung im nächsten Durchgang folgen. Echte Kreise bleiben abgewiesen.
       (var progress true)
@@ -792,11 +792,11 @@
         (set progress false)
         (var kept 0)
         (each [_ candidate (ipairs pending)]
-          (let [{: child : parent : stand} candidate]
+          (let [{: child : parent : captured} candidate]
             (for [column 1 12]
-              (let [value (. stand.matrix column)]
+              (let [value (. captured.matrix column)]
                 (tset attachment-buffer (+ column 3) (if (= (type value) :number) value (/ 0 0)))))
-            (if (c.engine_attachment_restore child parent (or stand.bone ""))
+            (if (c.engine_attachment_restore child parent (or captured.bone ""))
                 (set progress true)
                 (do (set kept (+ kept 1))
                     (tset pending kept candidate)))))
@@ -847,16 +847,16 @@
                         (tset result.movers name (movers.capture-mover it true)))
                       ;; Der Stand einer Zeitleiste: Zeit, Lauf, geltende Streifen.
                       (let [timelines (timelines-loaded)
-                            stand (and timelines (timelines.capture-timeline node.entity))]
-                        (when stand
+                            captured (and timelines (timelines.capture-timeline node.entity))]
+                        (when captured
                           (when (not result.timelines) (set result.timelines {}))
-                          (tset result.timelines name stand)))
+                          (tset result.timelines name captured)))
                       (when (or node.audio node.named)
                         (let [module (. package.loaded :entity_audio)
-                              stand (and module module.capture-audio (module.capture-audio node.entity))]
-                          (when stand
+                              captured (and module module.capture-audio (module.capture-audio node.entity))]
+                          (when captured
                             (when (not result.audios) (set result.audios {}))
-                            (tset result.audios name stand))))
+                            (tset result.audios name captured))))
                       ;; Der Stand eines NPC aus einer Zeile Npc: Weg, Aufgabe, Modell; seine Kapsel steht unter nodes.
                       (let [who (scene-npc npcs node.entity)]
                         (when who
@@ -897,12 +897,12 @@
                         ((. (require :things) :despawn) thing)
                         (engine.despawn node.entity)))
                   (let [numbers (and data.nodes (. data.nodes name))
-                        stand (and movers (= (type data.movers) :table) (. data.movers name))
-                        it (and stand (movers.mover-of node.entity))]
+                        captured (and movers (= (type data.movers) :table) (. data.movers name))
+                        it (and captured (movers.mover-of node.entity))]
                     (when (and numbers (restore-entity node.entity numbers node scene name gone))
                       (set count (+ count 1)))
                     ;; Erst die Entity, dann der Mover: Sein Fortschritt gehört zu der Lage, die jetzt gilt.
-                    (when it (movers.restore-mover it stand))
+                    (when it (movers.restore-mover it captured))
                     ;; Die Zeitleiste nach der Entity.
                     (let [timelines (timelines-loaded)
                           saved (and timelines (= (type data.timelines) :table) (. data.timelines name))]

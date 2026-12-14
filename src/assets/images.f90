@@ -1755,7 +1755,7 @@ contains
     end function mip_mean
 
     ! Schreibt eine SDL-Oberfläche als PNG nach path, ohne eine vorhandene Datei zu zerstören: erst in eine eigene
-    ! Nebendatei (scratch_files.f90, `<ziel>.<prozess>.<zähler>.neu`, ausschließlich angelegt), dann das ganze PNG bis
+    ! Nebendatei (scratch_files.f90, `<ziel>.<prozess>.<zähler>.new`, ausschließlich angelegt), dann das ganze PNG bis
     ! IEND prüfen (png_complete_file; SDL meldet einen Schreibfehler beim Schließen nicht immer) und erst dann
     ! umbenennen. Eine volle Platte (ENOSPC) oder die Grenze der Dateigröße (EFBIG) hinterlässt so keine abgeschnittene
     ! Datei. Liefert falsch und einen Grund in message, auch den Fehlertext von SDL. Nur vom Hauptthread rufen:

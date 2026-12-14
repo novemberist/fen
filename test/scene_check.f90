@@ -34,7 +34,7 @@ program scene_check
     call check("Spiegelung landet als negative Größe in x", close_to(scale, [-1.0, 1.0, 2.0]) .and. &
                maxval(abs(compose(position, rotation, scale) - m)) < 1.0e-4)
 
-    call parse_gltf_scene(document(), "ordner/szene.glb", scene, error)
+    call parse_gltf_scene(document(), "folder/scene.glb", scene, error)
     call check("Szene: kein Fehler", len(error) == 0)
     call check("fünf Knoten in der Szene, der sechste hängt nicht darin", size(scene%nodes) == 5)
     if (size(scene%nodes) == 5) then
@@ -51,7 +51,7 @@ program scene_check
             call check("Enkel: Ort durch zwei Ebenen", close_to(nodes(3)%position, [14.0, 0.0, 0.0]))
             call check("Enkel: Streckung je Achse", close_to(nodes(3)%scale, [2.0, 6.0, 2.0]))
             call check("Arten der Knoten", all(nodes%kind == [NODE_EMPTY, NODE_EMPTY, NODE_MESH, NODE_LIGHT, NODE_CAMERA]))
-            call check("Modellname aus Datei und Mesh", nodes(3)%model == "ordner/szene.glb#mesh1")
+            call check("Modellname aus Datei und Mesh", nodes(3)%model == "folder/scene.glb#mesh1")
             call check("Quader um das Mesh", close_to(nodes(3)%bounds_center, [0.0, 0.5, 0.0]) .and. &
                        close_to(nodes(3)%bounds_half, [1.0, 0.5, 2.0]))
             call check("Eigenschaften: drei, Verschachteltes entfällt", size(nodes(3)%properties) == 3)
@@ -95,7 +95,7 @@ contains
                '"nodes":[{"name":"Wurzel","translation":[10,0,0],"scale":[2,2,2],"children":[1]},' // &
                '{"name":"Arm","translation":[1,0,0],"rotation":[0,0.70710678,0,0.70710678],"children":[2]},' // &
                '{"name":"Kiste","mesh":1,"translation":[0,0,1],"scale":[1,3,1],' // &
-               '"extras":{"type":"Crate","weight":2.5,"solid":true,"tief":{"a":1}}},' // &
+               '"extras":{"type":"Crate","weight":2.5,"solid":true,"deep":{"a":1}}},' // &
                '{"name":"Sonne","rotation":[-0.70710678,0,0,0.70710678],' // &
                '"extensions":{"KHR_lights_punctual":{"light":0}}},' // &
                '{"name":"Kamera","camera":0,"translation":[0,2,8]},' // &

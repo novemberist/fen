@@ -16,7 +16,7 @@ program files_check
     integer :: failures, i, k
 
     failures = 0
-    call check("eine fehlende Datei hat die Kennzahl -1", file_signature("build/files_check_fehlt.bin") == -1)
+    call check("eine fehlende Datei hat die Kennzahl -1", file_signature("build/files_check_missing.bin") == -1)
 
     ! Jede Länge um die Grenzen der Worte und Blöcke: dieselbe Kennzahl bei gleichem Inhalt, eine andere je Länge.
     do i = 1, size(SIZES)

@@ -24,10 +24,13 @@ Einzelheiten für die Arbeit an Fen (Wegweiser: `CLAUDE.md`). Vor der Arbeit an 
 
 ## Sperrklinke und Anheben
 
-- Senken darf jeder Block. Mit `ratchet on` senkt der Wächter selbst jedes Budget auf Ist + 10 %, sobald der Ist-Wert
-  mehr als 20 % darunter liegt; die Änderung gehört in den Commit. Während des Umzugs ist sie aus, sonst fielen die
-  Grenzen auf den Stand der ersten Schicht; eingeschaltet wird sie mit dem Abschluss von F8.
-- Anheben, eine neue Grenze und jede Änderung an Zuordnung, Gebieten, Umgebungsvariablen oder Sperrklinke verlangen im
+- Senken darf jeder Block. Die Sperrklinke ist an (`ratchet on`): Der Wächter senkt jedes Budget selbst auf Ist + 10 %
+  + Vorrat, sobald es über 125 % des Ist-Werts + Vorrat liegt; die Änderung gehört in den Commit. Das geschieht nur im
+  vollen Lauf und im Tageslauf (`--lower`), nicht in `docs`, `quick` oder einzelnen Gruppen. Zeiten (`*_seconds`)
+  und Budgets mit Ist-Wert 0 senkt sie nicht.
+- Vorrat: `limit <name> <grenze> reserve <r>` hält r Einheiten über dem Ist-Wert frei, Platz für freigegebene Blöcke,
+  ohne dass jede neue Gruppe eine Freigabe braucht. Ohne `reserve` ist er 0. Ein Vorrat sinkt nie von selbst.
+- Anheben (auch eines Vorrats, Name `<name>.reserve`), eine neue Grenze und jede Änderung an Zuordnung, Gebieten, Umgebungsvariablen oder Sperrklinke verlangen im
   Commit je Änderung die Zeile `Budget: <name> <alt> -> <neu>, fen-intern <Eintrag>` (bei der Struktur:
   `Budget: structure …`). Der Eintrag in `fen-intern` zitiert die Freigabe des Nutzers wörtlich. Der Hook `commit-msg`
   prüft das über `tools/check_budgets.py --raised`.

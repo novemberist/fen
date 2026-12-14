@@ -19,6 +19,7 @@
 (local code (require :ui_widgets_code))
 (local metrics (require :ui_metrics))
 (local session-lib (require :editor_session))
+(local model (require :ui_widgets_editor_model))
 (local env-text (require :environment_text))
 (local env-doc (require :environment_document))
 (local commands (require :editor_commands))
@@ -133,7 +134,7 @@
     (each [_ field (ipairs entry.fields)]
       (let [plain (field-label entry.name field.name)
             label (if (and partly (= nil (environments.area-entry-reach entry.name field.name))) (scene-only plain) plain)
-            base {:name field.name :label label :unit field.unit :description field.description :default field.default}]
+            base {:name field.name :label label :unit (model.unit-text field.unit) :description field.description :default field.default}]
         (case field.kind
           :number (do (set base.type :number) (set base.min (or field.min field.above)) (set base.max field.max)
                       (set base.step (number-step field))
@@ -146,7 +147,7 @@
           :path (do (set base.type :asset) (set base.default "") (table.insert rows base))
           :pair (each [index axis (ipairs ["X" "Z"])]
                   (table.insert rows {:name (.. field.name ":" index) :label (.. label " " axis) :type :number
-                                      :unit field.unit :description field.description
+                                      :unit (model.unit-text field.unit) :description field.description
                                       :default (. field.default index) :step 0.1})))))
     rows))
 

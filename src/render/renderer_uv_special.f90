@@ -64,7 +64,7 @@ contains
             type(draw_batch), intent(in) :: batch
             integer(c_int32_t) :: values(0:UV_SPECIAL_VALUES - 1)
             integer(c_int32_t) :: vertex_values(0:UV_VERTEX_WIDE_CONSTANTS - 1)
-            logical :: wide, gleich, depth
+            logical :: wide, same, depth
             integer :: variant(5), k, status, special, family
             type(uv_special_choice), allocatable :: grown_choices(:)
             type(uv_special_pipeline), allocatable :: grown_specials(:)
@@ -91,13 +91,13 @@ contains
                     ! angelegte (Modell außerhalb des Bildes vorbereitet) gälte sonst auch mit Kopie und zeichnete
                     ! das Fehlerergebnis.
                     do k = 1, self%uv_special_count
-                        gleich = (self%uv_specials(k)%wide .eqv. wide) .and. &
+                        same = (self%uv_specials(k)%wide .eqv. wide) .and. &
                                  self%uv_specials(k)%family == family .and. &
                                  (self%uv_specials(k)%scene_depth .eqv. depth) .and. &
                                  all(self%uv_specials(k)%variant == variant) .and. &
                                  all(self%uv_specials(k)%values == values) .and. &
                                  all(self%uv_specials(k)%vertex_values == vertex_values)
-                        if (gleich) then
+                        if (same) then
                             special = k
                             exit
                         end if

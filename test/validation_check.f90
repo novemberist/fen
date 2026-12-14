@@ -20,6 +20,9 @@ program validation_check
         "vkErfunden(): der Text der zweiten Art" // NL // "The Vulkan spec states: nichts" // NL // "Objects: 0" // NL // NL
     character(len=*), parameter :: LAST = "Validation Error: [ VUID-erfunden-stilles-ende ] | MessageID = 0x3" // NL // &
         "Diese Erstmeldung bleibt beim stillen Abschluss stumm." // NL
+    ! Eine Meldung, deren Ursache in SDL3 liegt: zählt nicht (validation_log, SDL_KNOWN).
+    character(len=*), parameter :: SDL_KNOWN = "Validation Warning: [ WARNING-VkImageSubresourceRange-layerCount-" // &
+        "compatibility ] | MessageID = 0x5" // NL // "vkCmdPipelineBarrier(): layerCount is 1 for a 3D image" // NL // NL
     character(len=*), parameter :: HINT = "Prüfschicht: Logdatei nach Prozessende: "
     character(len=*), parameter :: FINAL_HEADER = "Validation Error: [ VUID-erfunden-letzter-kopf ] | MessageID = 0x4"
     ! Länger als acht Zeichen: Mit einem kurzen Puffer gälte ein solcher Name als nicht gesetzt und würde
@@ -131,8 +134,9 @@ program validation_check
     call validation_poll()
     call check(size(validation_summary()) == 0, "ohne Meldungen keine Zeile")
 
-    ! Zwei Meldungen der ersten Art und der Anfang einer dritten Meldung, mitten in der Kopfzeile abgebrochen.
-    call append(FIRST // FIRST // SECOND(:20))
+    ! Zwei Meldungen der ersten Art, dazwischen eine bekannte aus SDL3 (zählt nicht), und der Anfang einer dritten
+    ! Meldung, mitten in der Kopfzeile abgebrochen.
+    call append(FIRST // SDL_KNOWN // FIRST // SECOND(:20))
     call validation_poll()
     call validation_begin()  ! Ein zweiter Aufruf darf den laufenden Zähler und die eigene Umleitung nicht verlieren.
     lines = validation_summary()

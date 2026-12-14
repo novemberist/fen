@@ -22,33 +22,33 @@ parameter lean number                  # Neigung des Oberkörpers zur Seite (Bog
 parameter pitch number                 # Zielen nach oben (Bogenmaß)
 
 graph main
-  node bewegung machine=Bewegung
+  node locomotion machine=Locomotion
   node tempo speed pace=pace natural=input      # ein Tempo für Quelle und Ziel eines Übergangs, wie play
-  node zielen clip=aim|Aim|Zielen
-  node oben mask root=upper weight=aiming fade=0.15
-  node neigen tilt root=upper lean=lean pitch=pitch
-  wire bewegung tempo.in
-  wire tempo oben.base
-  wire zielen oben.layer
-  wire oben neigen.in
-  wire neigen output
+  node aim-pose clip=aim|Aim|Zielen
+  node upper-body mask root=upper weight=aiming fade=0.15
+  node leaning tilt root=upper lean=lean pitch=pitch
+  wire locomotion tempo.in
+  wire tempo upper-body.base
+  wire aim-pose upper-body.layer
+  wire upper-body leaning.in
+  wire leaning output
 
-machine Bewegung
-  state Stehen clip=idle|Idle|Stehen
-  state Klettern clip=climb|Climb|Klettern|idle|Idle|Stehen
-  state Kriechen clip=crawl|Crawl|Kriechen|walk|Walk|Gehen pace=crawl-pace
-  state Liegen clip=prone|Prone|Liegen|idle|Idle|Stehen
-  state Schleichen clip=sneak|Sneak|Schleichen|walk|Walk|Gehen pace=sneak-pace
-  state Ducken clip=crouch|Crouch|Ducken|idle|Idle|Stehen
-  state Springen clip=jump|Jump|Springen loop=false
-  state Laufen clip=run|Run|Laufen pace=run-pace
-  state Gehen clip=walk|Walk|Gehen pace=walk-pace
-  transition from=* to=Klettern when="climbing" fade=0.18
-  transition from=* to=Kriechen when="stance == prone and speed > 0.2" fade=0.18
-  transition from=* to=Liegen when="stance == prone" fade=0.18
-  transition from=* to=Schleichen when="stance == crouch and speed > 0.2" fade=0.18
-  transition from=* to=Ducken when="stance == crouch" fade=0.18
-  transition from=* to=Springen when="air-time > air-grace" fade=0.18
-  transition from=* to=Laufen when="speed > run-gate" fade=0.18
-  transition from=* to=Gehen when="speed > 0.4" fade=0.18
-  transition from=* to=Stehen when="speed <= 0.4" fade=0.18
+machine Locomotion
+  state Idle clip=idle|Idle|Stehen
+  state Climb clip=climb|Climb|Klettern|idle|Idle|Stehen
+  state Crawl clip=crawl|Crawl|Kriechen|walk|Walk|Gehen pace=crawl-pace
+  state Prone clip=prone|Prone|Liegen|idle|Idle|Stehen
+  state Sneak clip=sneak|Sneak|Schleichen|walk|Walk|Gehen pace=sneak-pace
+  state Crouch clip=crouch|Crouch|Ducken|idle|Idle|Stehen
+  state Jump clip=jump|Jump|Springen loop=false
+  state Run clip=run|Run|Laufen pace=run-pace
+  state Walk clip=walk|Walk|Gehen pace=walk-pace
+  transition from=* to=Climb when="climbing" fade=0.18
+  transition from=* to=Crawl when="stance == prone and speed > 0.2" fade=0.18
+  transition from=* to=Prone when="stance == prone" fade=0.18
+  transition from=* to=Sneak when="stance == crouch and speed > 0.2" fade=0.18
+  transition from=* to=Crouch when="stance == crouch" fade=0.18
+  transition from=* to=Jump when="air-time > air-grace" fade=0.18
+  transition from=* to=Run when="speed > run-gate" fade=0.18
+  transition from=* to=Walk when="speed > 0.4" fade=0.18
+  transition from=* to=Idle when="speed <= 0.4" fade=0.18

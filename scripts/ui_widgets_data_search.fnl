@@ -33,7 +33,7 @@
 (fn next-prefix []
   (let [state (store)]
     (set state.counter (+ state.counter 1))
-    (.. "suchbaum-" state.counter)))
+    (.. "search-tree-" state.counter)))
 
 (fn top-root [element]
   (var current element)

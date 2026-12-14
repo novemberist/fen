@@ -35,7 +35,7 @@ program gltf_check
     binary = [transfer(POSITIONS, [0_c_int8_t]), transfer(TRIANGLE, [0_c_int8_t]), 0_c_int8_t, 0_c_int8_t]
 
     call parse_gltf(document(SCENE, '{"scale":[2,2,2],"children":[1]},{"mesh":0,"translation":[1,0,0]}', "POSITION", 3), &
-                    binary, "verz/", "test.glb", model, error)
+                    binary, "dir/", "test.glb", model, error)
     call check("verschachtelte Knoten: kein Fehler", len(error) == 0)
     call check("drei Eckpunkte, drei Indizes, ein Teil", &
                size(model%mesh%vertices, 2) == 3 .and. size(model%mesh%indices) == 3 .and. size(model%parts) == 1)
@@ -49,9 +49,9 @@ program gltf_check
     call check("Material: Alpha-Modus BLEND", model%parts(1)%alpha_mode == ALPHA_BLEND)
     call check("Material: Metall und Rauheit", close_to([model%parts(1)%metallic, model%parts(1)%roughness], [0.25, 0.6]))
     call check("Material: Eigenleuchten", close_to(model%parts(1)%emissive, [0.5, 0.25, 0.0]))
-    call check("Material: Normalenkarte", model%parts(1)%normal_path == "verz/normal.png")
-    call check("Material: Karte für Rauheit und Metall", model%parts(1)%surface_path == "verz/rau.png")
-    call check("Bild als Datei relativ zum Verzeichnis", model%parts(1)%texture_path == "verz/bild.png" .and. &
+    call check("Material: Normalenkarte", model%parts(1)%normal_path == "dir/normal.png")
+    call check("Material: Karte für Rauheit und Metall", model%parts(1)%surface_path == "dir/rough.png")
+    call check("Bild als Datei relativ zum Verzeichnis", model%parts(1)%texture_path == "dir/image.png" .and. &
                .not. allocated(model%parts(1)%texture_bytes))
 
     call parse_gltf(document(SCENE, '{"mesh":0,"rotation":[0,0,0.70710678,0.70710678]}', "POSITION", 3), &
@@ -85,7 +85,7 @@ program gltf_check
     call check("Primitiv ohne POSITION: Fehler", index(error, "POSITION") > 0)
     call parse_gltf(document(SCENE, '{"children":[0]}', "POSITION", 3), binary, "", "test.glb", model, error)
     call check("Knoten im Kreis: Fehler statt Endlosschleife", len(error) > 0)
-    call parse_gltf(document(SCENE, '{"name":"leer"}', "POSITION", 3), binary, "", "test.glb", model, error)
+    call parse_gltf(document(SCENE, '{"name":"empty"}', "POSITION", 3), binary, "", "test.glb", model, error)
     ! Ohne Dreiecke ein gültiges Modell ohne Teile (wie eine leere Szene in Godot), ohne Gerüst ohne Abläufe.
     call check("Szene ohne Mesh: leeres Modell ohne Fehler", len(error) == 0 .and. size(model%parts) == 0 .and. &
                size(model%mesh%indices) == 0 .and. size(model%mesh%vertices, 2) == 0 .and. &
@@ -93,7 +93,7 @@ program gltf_check
     call parse_gltf('{"asset":{"version":"2.0"}}', binary(:0), "", "test.glb", model, error)
     call check("ganz leere Datei: leeres Modell ohne Fehler", len(error) == 0 .and. size(model%parts) == 0 .and. &
                .not. allocated(model%skeleton))
-    call parse_gltf('{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[]}],"nodes":[{"name":"abseits"}],' // &
+    call parse_gltf('{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[]}],"nodes":[{"name":"aside"}],' // &
                     '"animations":[{"channels":[],"samplers":[]}]}', binary(:0), "", "test.glb", model, error)
     call check("Abläufe, aber kein Knoten in der Szene: kein Gerüst", len(error) == 0 .and. size(model%parts) == 0 .and. &
                .not. allocated(model%skeleton))
@@ -423,34 +423,34 @@ program gltf_check
                     "test.glb", model, error)
     call check("ohne Texturen keine Meldung", len(error) == 0 .and. gltf_specular_notes() == notes)
 
-    ! Verdeckung aus dem Material: occlusionTexture. ORM ist dasselbe Bild wie Rauheit/Metall (Textur 2 -> rau.png);
+    ! Verdeckung aus dem Material: occlusionTexture. ORM ist dasselbe Bild wie Rauheit/Metall (Textur 2 -> rough.png);
     ! ein eigenes Bild mit gleicher wirksamer UV-Wahl wird gemischt.
-    call parse_gltf(with_material('"occlusionTexture":{"index":2},'), binary, "verz/", "test.glb", model, error)
+    call parse_gltf(with_material('"occlusionTexture":{"index":2},'), binary, "dir/", "test.glb", model, error)
     call check("occlusionTexture ORM: dieselbe Karte, nicht mischen", len(error) == 0 .and. &
                model%parts(1)%occlusion_orm .and. .not. model%parts(1)%occlusion_mix .and. &
-               model%parts(1)%occlusion_path == "verz/rau.png" .and. &
+               model%parts(1)%occlusion_path == "dir/rough.png" .and. &
                abs(model%parts(1)%occlusion_strength - 1.0_c_float) < 1.0e-6_c_float)
-    call parse_gltf(with_material('"occlusionTexture":{"index":0},'), binary, "verz/", "test.glb", model, error)
+    call parse_gltf(with_material('"occlusionTexture":{"index":0},'), binary, "dir/", "test.glb", model, error)
     call check("occlusionTexture eigenes Bild: mischen", len(error) == 0 .and. &
                .not. model%parts(1)%occlusion_orm .and. model%parts(1)%occlusion_mix .and. &
-               model%parts(1)%occlusion_path == "verz/bild.png")
-    call parse_gltf(with_material('"occlusionTexture":{"index":0,"strength":0.5},'), binary, "verz/", "test.glb", model, error)
+               model%parts(1)%occlusion_path == "dir/image.png")
+    call parse_gltf(with_material('"occlusionTexture":{"index":0,"strength":0.5},'), binary, "dir/", "test.glb", model, error)
     call check("occlusionTexture: strength 0,5", len(error) == 0 .and. &
                abs(model%parts(1)%occlusion_strength - 0.5_c_float) < 1.0e-6_c_float)
-    call parse_gltf(with_material('"occlusionTexture":{"index":0,"strength":2},'), binary, "verz/", "test.glb", model, error)
+    call parse_gltf(with_material('"occlusionTexture":{"index":0,"strength":2},'), binary, "dir/", "test.glb", model, error)
     call check("occlusionTexture: strength über 1 wird 1", len(error) == 0 .and. &
                abs(model%parts(1)%occlusion_strength - 1.0_c_float) < 1.0e-6_c_float)
-    call parse_gltf(with_material('"occlusionTexture":{"index":0,"strength":-1},'), binary, "verz/", "test.glb", model, error)
+    call parse_gltf(with_material('"occlusionTexture":{"index":0,"strength":-1},'), binary, "dir/", "test.glb", model, error)
     call check("occlusionTexture: strength unter 0 wird 0", len(error) == 0 .and. &
                abs(model%parts(1)%occlusion_strength) < 1.0e-6_c_float)
     ! Eine ungültige UV-Lage der Verdeckungskarte weist das Modell nicht ab (read_choice würde sonst error setzen).
-    call parse_gltf(with_material('"occlusionTexture":{"index":0,"texCoord":5},'), binary, "verz/", "test.glb", model, error)
+    call parse_gltf(with_material('"occlusionTexture":{"index":0,"texCoord":5},'), binary, "dir/", "test.glb", model, error)
     call check("occlusionTexture mit ungültiger UV-Lage: Modell lädt, Karte ungenutzt", len(error) == 0 .and. &
                .not. model%parts(1)%occlusion_orm .and. .not. model%parts(1)%occlusion_mix)
     ! Eigene UV-Lage der Verdeckungskarte (texCoord 1 gegen 0 der Oberfläche): nur mit material-uvs wirksam.
-    call parse_gltf(with_material('"occlusionTexture":{"index":0,"texCoord":1},'), binary, "verz/", "test.glb", model, error)
+    call parse_gltf(with_material('"occlusionTexture":{"index":0,"texCoord":1},'), binary, "dir/", "test.glb", model, error)
     call check("ohne material-uvs gilt UV0: gleiche Wahl, mischen", len(error) == 0 .and. model%parts(1)%occlusion_mix)
-    call parse_gltf(with_material('"occlusionTexture":{"index":0,"texCoord":1},'), binary, "verz/", "test.glb", model, error, &
+    call parse_gltf(with_material('"occlusionTexture":{"index":0,"texCoord":1},'), binary, "dir/", "test.glb", model, error, &
                     material_uvs=.true.)
     call check("andere wirksame UV-Lage: Karte ungenutzt, Modell lädt", len(error) == 0 .and. &
                .not. model%parts(1)%occlusion_orm .and. .not. model%parts(1)%occlusion_mix)
@@ -602,9 +602,9 @@ contains
                                '{"buffer":3,"byteOffset":0,"byteLength":36},' // VIEWS_16(len(POSITION_VIEW) + 2:), 44), &
                         binary, "", "test.glb", model, error)
         call check("Verweis auf einen Puffer, den es nicht gibt: Fehler", index(error, "Puffer") > 0)
-        call parse_gltf(custom(TRIANGLE_PRIMITIVE, ACCESSORS_16, VIEWS_16, 44, buffer_uri="fehlt.bin"), binary, "verz/", &
+        call parse_gltf(custom(TRIANGLE_PRIMITIVE, ACCESSORS_16, VIEWS_16, 44, buffer_uri="missing.bin"), binary, "dir/", &
                         "test.gltf", model, error)
-        call check("Puffer in einer Datei, die es nicht gibt: Fehler mit ihrem Namen", index(error, "verz/fehlt.bin") > 0)
+        call check("Puffer in einer Datei, die es nicht gibt: Fehler mit ihrem Namen", index(error, "dir/missing.bin") > 0)
         call parse_gltf(custom('{"attributes":{"POSITION":0},"indices":1,"material":7}', ACCESSORS_16, VIEWS_16, 44, &
                                images=.true.), binary, "", "test.glb", model, error)
         call check("Material, das es nicht gibt: das Grundmaterial", len(error) == 0 .and. model%parts(1)%material == "" &
@@ -631,9 +631,9 @@ contains
         call check("kaputtes Base64: Fehler", index(error, "Base64") > 0)
         call parse_gltf(custom('{"attributes":{"POSITION":0},"indices":1,"material":0}', ACCESSORS_16, VIEWS_16, 44, &
                                materials='{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}', &
-                               image_uri="data:image/png;base64,iVBORw0KGgo="), binary, "", "bild.gltf", model, error)
+                               image_uri="data:image/png;base64,iVBORw0KGgo="), binary, "", "image.gltf", model, error)
         call check("Bild als data:-URI: die Bytes, unter eigenem Namen", len(error) == 0 &
-                   .and. model%parts(1)%texture_path == "bild.gltf#image0" .and. allocated(model%parts(1)%texture_bytes))
+                   .and. model%parts(1)%texture_path == "image.gltf#image0" .and. allocated(model%parts(1)%texture_bytes))
         if (allocated(model%parts(1)%texture_bytes)) call check("und die Bytes stimmen (Anfang einer PNG-Datei)", &
             size(model%parts(1)%texture_bytes) == 8 .and. model%parts(1)%texture_bytes(2) == int(iachar("P"), c_int8_t))
 
@@ -642,7 +642,7 @@ contains
         call parse_gltf(custom(TRIANGLE_PRIMITIVE, ACCESSORS_16, VIEWS_16, 44, node= &
             '{"name":"Becken","mesh":0,"children":[1,2],"extras":{"limb":true,"shape":"box"}},' // &
             '{"name":"Bein","extras":{"limb":true,"joint":"cone","swing":60,"twist":25.5,"tilt":[20,0],' // &
-            '"low":-10,"high":140,"sonst":{"x":1},"gemischt":[1,"a"]}},{"name":"Fuß"}'), binary, "", "test.glb", model, error)
+            '"low":-10,"high":140,"other":{"x":1},"mixed":[1,"a"]}},{"name":"Fuß"}'), binary, "", "test.glb", model, error)
         call check("Eigenschaften der Knoten: kein Fehler, Gerüst mit drei Knoten", len(error) == 0 .and. allocated(model%skeleton))
         if (allocated(model%skeleton)) then
             call check("Eigenschaften der Knoten: angelegt", allocated(model%skeleton%properties))
@@ -654,14 +654,14 @@ contains
                                .and. has_line(notes(2), "swing=60.00000") .and. has_line(notes(2), "twist=25.50000") &
                                .and. has_line(notes(2), "tilt=20.00000 0.000000") .and. has_line(notes(2), "low=-10.00000") &
                                .and. has_line(notes(2), "high=140.0000"))
-                    call check("Objekte und gemischte Reihen entfallen", index(notes(2), "sonst") == 0 &
-                               .and. index(notes(2), "gemischt") == 0)
+                    call check("Objekte und gemischte Reihen entfallen", index(notes(2), "other") == 0 &
+                               .and. index(notes(2), "mixed") == 0)
                     call check("ein Knoten ohne Eigenschaften hat keine", len_trim(notes(3)) == 0)
                 end associate
             end if
         end if
         call parse_gltf(custom(TRIANGLE_PRIMITIVE, ACCESSORS_16, VIEWS_16, 44, node='{"name":"Kiste","mesh":0,' // &
-                               '"extras":{"farbe":"rot"}}'), binary, "", "test.glb", model, error)
+                               '"extras":{"paint":"rot"}}'), binary, "", "test.glb", model, error)
         call check("Eigenschaften ohne limb machen kein Gerüst", len(error) == 0 .and. .not. allocated(model%skeleton))
         ! Die Eigenschaft hidden: Das Modell behält seine Knoten, und wahr heißt, der Knoten beginnt ausgeblendet
         ! (als Wahrheitswert, als Zahl wie aus Blender oder als Text).
@@ -728,7 +728,7 @@ contains
         end if
         text = text // '],"meshes":[{"primitives":[' // primitive // ']}],'
         if (present(materials)) text = text // '"materials":[' // materials // '],'
-        if (present(images)) text = text // '"textures":[{"source":0}],"images":[{"uri":"bild.png"}],'
+        if (present(images)) text = text // '"textures":[{"source":0}],"images":[{"uri":"image.png"}],'
         if (present(image_uri)) text = text // '"textures":[{"source":0}],"images":[{"uri":"' // image_uri // '"}],'
         text = text // '"buffers":[{"byteLength":' // trim(length)
         if (present(buffer_uri)) text = text // ',"uri":"' // buffer_uri // '"'
@@ -789,7 +789,7 @@ contains
                '"baseColorTexture":{"index":0},"metallicRoughnessTexture":{"index":2}},' // &
                '"normalTexture":{"index":1},"emissiveFactor":[0.5,0.25,0]}],' // &
                '"textures":[{"source":0},{"source":1},{"source":2}],' // &
-               '"images":[{"uri":"bild.png"},{"uri":"normal.png"},{"uri":"rau.png"}],' // &
+               '"images":[{"uri":"image.png"},{"uri":"normal.png"},{"uri":"rough.png"}],' // &
                '"buffers":[{"byteLength":44}],' // &
                '"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":6}],' // &
                '"accessors":[{"bufferView":0,"componentType":5126,"count":' // trim(count) // ',"type":"VEC3"},' // &

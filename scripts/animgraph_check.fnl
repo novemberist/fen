@@ -54,7 +54,7 @@
 
 ;;; Werte
 
-(fn typed-field [run line part art context]
+(fn typed-field [run line part value-type context]
   "Der Wert eines Felds nach seiner Art oder nil (dann ist gemeldet). context: {:block :kind}."
   (let [text part.value
         params run.model.parameters
@@ -66,7 +66,7 @@
                          (and wanted (not= p.type wanted))
                          (do (issue run line :param_type {:field part.key :name name :type p.type :wanted wanted}) nil)
                          name)))]
-    (case art
+    (case value-type
       :bool (if (= text "true") true (= text "false") false
                 (do (issue run line :want_bool {:field part.key}) nil))
       :number (if number number (do (issue run line :want_number {:field part.key}) nil))
@@ -100,11 +100,11 @@
       (where (or :graph :machine))
       (let [block (. model.blocks text)]
         (if (not block) (do (issue run line :block_unknown {:field part.key :name text}) nil)
-            (not= block.kind art) (do (issue run line :block_kind {:name text :kind block.kind :wanted art}) nil)
+            (not= block.kind value-type) (do (issue run line :block_kind {:name text :kind block.kind :wanted value-type}) nil)
             text))
       (where (or :state-from :state-to))
       (let [states context.states]
-        (if (and (= text "*") (= art :state-from)) text
+        (if (and (= text "*") (= value-type :state-from)) text
             (= text "*") (do (issue run line :to_any) nil)
             (not (. states text)) (do (issue run line :state_unknown {:name text :block context.block}) nil)
             text))
@@ -122,9 +122,9 @@
     (each [index part (ipairs line.parts)]
       (when (> index (+ 1 skip))
         (if (not part.key) (do (issue run line :word_without_field {:word part.raw}) (set good false))
-            (let [art (. schema part.key)]
-              (if (not art) (do (issue run line :field_unknown {:field part.key :line line.name}) (set good false))
-                  (let [value (typed-field run line part art context)]
+            (let [value-type (. schema part.key)]
+              (if (not value-type) (do (issue run line :field_unknown {:field part.key :line line.name}) (set good false))
+                  (let [value (typed-field run line part value-type context)]
                     (if (= value nil) (set good false) (tset found part.key value))))))))
     (when good found)))
 
@@ -254,8 +254,8 @@
       :point
       (let [node (. nodes line.owner)]
         (when node
-          (let [art (if (= node.kind "blend2d") :pair :number)
-                fields (read-fields run line {:clip :clips :node :text :at art}
+          (let [value-type (if (= node.kind "blend2d") :pair :number)
+                fields (read-fields run line {:clip :clips :node :text :at value-type}
                                     {:block block.name} 0)]
             (when fields
               (let [at-value fields.at]

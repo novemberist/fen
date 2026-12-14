@@ -11,7 +11,7 @@ cp assets/models/walker.glb "$project/assets/models/"
 cp assets/animations/figure.animgraph "$project/assets/animations/"
 printf 'title = Animation\nstart-scene = scenes/yard.scene\n' > "$project/project.game"
 printf 'scene 1\n\nentity camera "Kamera"\n  transform position=0,1.6,3 rotation=-12,0,0\n  camera\n\n%s\n\n%s\n\n%s\n' \
-    'entity tor "Tor"
+    'entity gate "Tor"
   transform position=0,1.5,-6 scale=2,3,0.2' \
     'entity lamp "Lampe"
   transform position=2,2,0
@@ -19,7 +19,7 @@ printf 'scene 1\n\nentity camera "Kamera"\n  transform position=0,1.6,3 rotation
     'entity show "Show"
   transform position=0,0,-3
   timeline path=scenes/yard.timeline' > "$project/scenes/yard.scene"
-printf 'timeline 1\nscene scenes/yard.scene\nlength 4\nrate 30\ntrack tor transform.rotation\n%s\n' \
+printf 'timeline 1\nscene scenes/yard.scene\nlength 4\nrate 30\ntrack gate transform.rotation\n%s\n' \
     '  key at=0 value=0,0,0 ease=linear
   key at=1 value=0,90,0' > "$project/scenes/yard.timeline"
 export FEN_WRITE_DIR="$PWD/$dir/write"

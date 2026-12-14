@@ -34,7 +34,7 @@
              {:name "zenith" :kind :color :default [0.1 0.26 0.7] :min 0 :description "Farbe senkrecht oben."}
              {:name "horizon" :kind :color :default [0.55 0.7 0.88] :min 0 :description "Farbe am Horizont."}
              {:name "ground" :kind :color :default [0.16 0.14 0.12] :min 0 :description "Farbe unter dem Horizont."}
-             {:name "sun-size" :kind :number :default 2.5783100780887 :min 0.1 :max 60 :unit "Grad"
+             {:name "sun-size" :kind :number :default 2.5783100780887 :min 0.1 :max 60 :unit "deg"
               :description "Durchmesser der Sonnenscheibe."}]}
    {:name "clouds" :group :weather :description "Wolken: eine Schicht in fester Höhe."
     :fields [{:name "cover" :kind :number :default 0 :min 0 :max 1
@@ -143,7 +143,7 @@
              {:name "color" :kind :color :default [0 0 0] :min 0 :max 1 :description "Randfarbe (linear)."}]}
    {:name "film-grain" :group :lens :description "Filmkorn im Hauptbild."
     :fields [{:name "strength" :kind :number :default 0 :min 0 :max 1 :description "0 aus."}
-             {:name "size" :kind :number :default 1 :min 1 :max 4 :unit "Bildpunkte" :description "Korngröße."}
+             {:name "size" :kind :number :default 1 :min 1 :max 4 :unit "pixels" :description "Korngröße."}
              {:name "color" :kind :number :default 0 :min 0 :max 1 :description "Anteil farbigen Rauschens."}]}
    {:name "chromatic-aberration" :group :lens :description "Radialer Farbversatz im Hauptbild."
     :fields [{:name "strength" :kind :number :default 0 :min 0 :max 1 :description "0 aus."}]}])

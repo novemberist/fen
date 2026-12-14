@@ -20,33 +20,33 @@ parameter lean number                  # Neigung des Oberkörpers zur Seite (Bog
 parameter pitch number                 # Zielen nach oben (Bogenmaß)
 
 graph main
-  node bewegung machine=Bewegung
+  node locomotion machine=Locomotion
   node tempo speed pace=pace natural=input      # ein Tempo für Quelle und Ziel eines Übergangs, wie play
-  node zielen clip=aim
-  node oben mask root=upper weight=aiming fade=0.15
-  node neigen tilt root=upper lean=lean pitch=pitch
-  wire bewegung tempo.in
-  wire tempo oben.base
-  wire zielen oben.layer
-  wire oben neigen.in
-  wire neigen output
+  node aim-pose clip=aim
+  node upper-body mask root=upper weight=aiming fade=0.15
+  node leaning tilt root=upper lean=lean pitch=pitch
+  wire locomotion tempo.in
+  wire tempo upper-body.base
+  wire aim-pose upper-body.layer
+  wire upper-body leaning.in
+  wire leaning output
 
-machine Bewegung
-  state Stehen clip=idle
-  state Klettern clip=climb|idle
-  state Kriechen clip=crawl|walk pace=crawl-pace
-  state Liegen clip=prone|idle
-  state Schleichen clip=sneak|walk pace=sneak-pace
-  state Ducken clip=crouch|idle
-  state Springen clip=jump loop=false
-  state Laufen clip=run pace=run-pace
-  state Gehen clip=walk pace=walk-pace
-  transition from=* to=Klettern when="climbing" fade=0.18
-  transition from=* to=Kriechen when="stance == prone and speed > 0.2" fade=0.18
-  transition from=* to=Liegen when="stance == prone" fade=0.18
-  transition from=* to=Schleichen when="stance == crouch and speed > 0.2" fade=0.18
-  transition from=* to=Ducken when="stance == crouch" fade=0.18
-  transition from=* to=Springen when="air-time > air-grace" fade=0.18
-  transition from=* to=Laufen when="speed > run-gate" fade=0.18
-  transition from=* to=Gehen when="speed > 0.4" fade=0.18
-  transition from=* to=Stehen when="speed <= 0.4" fade=0.18
+machine Locomotion
+  state Idle clip=idle
+  state Climb clip=climb|idle
+  state Crawl clip=crawl|walk pace=crawl-pace
+  state Prone clip=prone|idle
+  state Sneak clip=sneak|walk pace=sneak-pace
+  state Crouch clip=crouch|idle
+  state Jump clip=jump loop=false
+  state Run clip=run pace=run-pace
+  state Walk clip=walk pace=walk-pace
+  transition from=* to=Climb when="climbing" fade=0.18
+  transition from=* to=Crawl when="stance == prone and speed > 0.2" fade=0.18
+  transition from=* to=Prone when="stance == prone" fade=0.18
+  transition from=* to=Sneak when="stance == crouch and speed > 0.2" fade=0.18
+  transition from=* to=Crouch when="stance == crouch" fade=0.18
+  transition from=* to=Jump when="air-time > air-grace" fade=0.18
+  transition from=* to=Run when="speed > run-gate" fade=0.18
+  transition from=* to=Walk when="speed > 0.4" fade=0.18
+  transition from=* to=Idle when="speed <= 0.4" fade=0.18

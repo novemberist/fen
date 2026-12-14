@@ -19,7 +19,7 @@ program ao_maps_check
 
     failures = 0
     call check("Schlüssel aus Oberflächen- und Verdeckungsname", &
-               occlusion_key("rau.png", "ao.png") == "rau.png|ao:ao.png:v1")
+               occlusion_key("rough.png", "ao.png") == "rough.png|ao:ao.png:v1")
     call check("Schlüssel ohne Oberflächenkarte", occlusion_key("", "ao.png") == "|ao:ao.png:v1")
 
     ! Gleiche Größe: R = Verdeckung, G/B/A = Oberflächenkarte; 255 steht als -1 in den Bytes.

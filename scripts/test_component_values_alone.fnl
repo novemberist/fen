@@ -52,8 +52,8 @@
 (var listed 0)
 (each [_ _ (pairs schema.components)] (set listed (+ listed 1)))
 (check "order nennt jede Komponente genau einmal" (and (> components 10) (= components listed)))
-(check "unbekannte Komponente und unbekanntes Feld" (and (= (cv.component :rumpf) nil) (= (cv.field-of :body :masse) nil)
-                                                         (= (cv.field-of :rumpf :mass) nil)))
+(check "unbekannte Komponente und unbekanntes Feld" (and (= (cv.component :hull) nil) (= (cv.field-of :body :volume) nil)
+                                                         (= (cv.field-of :hull :mass) nil)))
 
 ;; Ergänzen um Vorgaben: Pflichtfelder bleiben offen, alles andere hat danach seine Vorgabe, als Kopie.
 (each [_ name (ipairs (cv.component-names))]
@@ -70,20 +70,20 @@
   (check "gegebene Werte bleiben" (same? moved.position [1 2 3]))
   (check "rotation ergänzt" (same? moved.rotation [0 0 0])))
 (let [given [4 5 6]
-      full (cv.complete :transform {:position given :unbekannt 1})]
+      full (cv.complete :transform {:position given :unknown 1})]
   (check "gegebene Tabellen werden kopiert" (and (same? full.position given) (not= full.position given)))
-  (check "unbekannte Felder fallen beim Ergänzen weg" (= full.unbekannt nil)))
-(check "complete für eine unbekannte Komponente" (= (cv.complete :rumpf {}) nil))
+  (check "unbekannte Felder fallen beim Ergänzen weg" (= full.unknown nil)))
+(check "complete für eine unbekannte Komponente" (= (cv.complete :hull {}) nil))
 
 ;; Prüfen einer Komponente: gültige Felder, Meldungen in fester Folge, Ungültiges nicht übernommen.
-(let [(clean problems) (cv.check-component :body {:kind "dynamic" :mass -2 :masse 3 :farbe 1 :bounce 0.2})]
+(let [(clean problems) (cv.check-component :body {:kind "dynamic" :mass -2 :volume 3 :tint 1 :bounce 0.2})]
   (check "gültige Felder übernommen" (same? clean {:kind "dynamic" :bounce 0.2}))
   (check "Meldungen: Felder in Schemafolge, Unbekanntes nach Namen"
-         (same? problems ["body.mass: -2 liegt unter 0" "body: Feld farbe gibt es nicht" "body: Feld masse gibt es nicht"])))
+         (same? problems ["body.mass: -2 liegt unter 0" "body: Feld tint gibt es nicht" "body: Feld volume gibt es nicht"])))
 (let [(_ problems) (cv.check-component :body {})]
   (check "Pflichtfeld fehlt" (same? problems ["body.kind fehlt (Pflicht)"])))
-(let [(clean problems) (cv.check-component :rumpf {:a 1})]
-  (check "unbekannte Komponente" (and (= clean nil) (same? problems ["Komponente rumpf gibt es nicht"]))))
+(let [(clean problems) (cv.check-component :hull {:a 1})]
+  (check "unbekannte Komponente" (and (= clean nil) (same? problems ["Komponente hull gibt es nicht"]))))
 ;; Dieselbe Tabelle, in anderer Folge gefüllt, ergibt dieselben Meldungen.
 (let [a {}
       b {}]
@@ -124,16 +124,16 @@
     (check "Vektor als neue Liste" (not= (cv.check-value color given) given)))
   (check "Farbe" (and (same? (cv.check-value color [1 0.8 0.6]) [1 0.8 0.6])
                       (fails? "mindestens 0" cv.check-value color [-0.1 0 0])))
-  (check "Asset mit Knoten" (and (= (cv.check-value model "a.glb#Tor") "a.glb#Tor")
+  (check "Asset mit Knoten" (and (= (cv.check-value model "a.glb#Gate") "a.glb#Gate")
                                  (fails? "nicht leer" cv.check-value model "a.glb#")
-                                 (fails? "nicht leer" cv.check-value model "#Tor")
+                                 (fails? "nicht leer" cv.check-value model "#Gate")
                                  (fails? "leerer Pfad" cv.check-value model "")))
   (check "Asset ohne Knoten" (and (= (cv.check-value texture "") "")
                                   (fails? "erlaubt keinen" cv.check-value texture "b.glb#x")
                                   (fails? "leerer Pfad" cv.check-value scene "")))
-  (let [(path node) (cv.asset-parts "levels/hof.glb#Tor_Nord")
-        (plain none) (cv.asset-parts "levels/hof.glb")]
-    (check "Asset zerlegen" (and (= path "levels/hof.glb") (= node "Tor_Nord") (= plain "levels/hof.glb") (= none nil))))
+  (let [(path node) (cv.asset-parts "levels/yard.glb#Gate_North")
+        (plain none) (cv.asset-parts "levels/yard.glb")]
+    (check "Asset zerlegen" (and (= path "levels/yard.glb") (= node "Gate_North") (= plain "levels/yard.glb") (= none nil))))
   (check "Verweis auf Entity" (and (= (cv.check-value ground "7c2e91a04b3f") "7c2e91a04b3f")
                                    (= (cv.check-value ground "@Boden") "@Boden")
                                    (fails? "kein Text" cv.check-value ground 7)))
@@ -152,7 +152,7 @@
                                 (fails? "drei Zahlen mit Komma" cv.from-text position "1,0,2,3")
                                 (fails? "drei Zahlen mit Komma" cv.from-text position "a,b,c")
                                 (fails? "mindestens 0" cv.from-text color "-1,0,0")))
-  (check "Pfad aus Text" (= (cv.from-text model "models/kiste.glb") "models/kiste.glb")))
+  (check "Pfad aus Text" (= (cv.from-text model "models/crate.glb") "models/crate.glb")))
 
 ;; Geordnete Listen von Datensätzen (wie die Formen eines SDF-Levels), an einem erfundenen Feld.
 (let [forms {:name "forms" :type :list :max_items 3
@@ -195,15 +195,15 @@
                                        (= (cv.property-fields "colour") nil)))
 
 ;; Ganze Komponenten aus Text.
-(let [(clean problems) (cv.from-texts :body {:kind "dynamic" :mass "zwölf" :shape "box" :masse "1"})]
+(let [(clean problems) (cv.from-texts :body {:kind "dynamic" :mass "zwölf" :shape "box" :volume "1"})]
   (check "aus Text: gültige Felder" (same? clean {:kind "dynamic" :shape "box"}))
-  (check "aus Text: Meldungen" (same? problems ["body.mass: 'zwölf' ist keine Zahl" "body: Feld masse gibt es nicht"])))
-(let [(_ problems) (cv.from-texts :body {:kind "rakete"})]
+  (check "aus Text: Meldungen" (same? problems ["body.mass: 'zwölf' ist keine Zahl" "body: Feld volume gibt es nicht"])))
+(let [(_ problems) (cv.from-texts :body {:kind "rocket"})]
   (check "aus Text: ungültiges Pflichtfeld einmal gemeldet"
-         (and (= (length problems) 1) (not= nil (: (. problems 1) :find "body.kind: 'rakete' ist keins von" 1 true)))))
+         (and (= (length problems) 1) (not= nil (: (. problems 1) :find "body.kind: 'rocket' ist keins von" 1 true)))))
 (let [(clean problems) (cv.from-texts :transform {:position "1,2,3" :rotation "0,90,0"})]
   (check "aus Text: Lage" (and (same? clean {:position [1 2 3] :rotation [0 90 0]}) (= (length problems) 0))))
-(let [(clean problems) (cv.from-texts :rumpf {})]
+(let [(clean problems) (cv.from-texts :hull {})]
   (check "aus Text: unbekannte Komponente" (and (= clean nil) (= (length problems) 1))))
 
 ;; Gleichmäßige Größe als eine Zahl (nur bei Feldern mit uniform), freie Felder (extras).
@@ -215,14 +215,14 @@
   (check "ohne uniform keine einzelne Zahl" (and (fails? "drei Zahlen" cv.check-value position 0.6)
                                                  (fails? "sind nicht drei Zahlen mit Komma" cv.from-text position "0.6")))
   (check "uniform: Fehler nennt beide Formen" (fails? "ist weder eine Zahl noch drei Zahlen mit Komma" cv.from-text scale "x")))
-(let [(clean problems) (cv.check-component :extras {:target "Kurs 1" :body "dynamic" :type "Crate" :zahl 3 "1a" "x"})]
+(let [(clean problems) (cv.check-component :extras {:target "Kurs 1" :body "dynamic" :type "Crate" :width 3 "1a" "x"})]
   (check "extras: freie Felder als Text" (and (cv.free? :extras) (not (cv.free? :body)) (same? clean {:target "Kurs 1"})))
   (check "extras: Meldungen nach Namen" (same? problems ["extras: 1a ist kein Name eines Felds"
                                                          "extras: body liest die Komponente body (dort angeben)"
                                                          "extras: type bindet die Spielkomponente (dort als Komponente angeben)"
-                                                         "extras.zahl: 3 ist kein Text"])))
-(let [(clean problems) (cv.from-texts :extras {:ziel "Tor" :cast_shadow "false"})]
-  (check "extras aus Text: Unterstrich gilt wie Bindestrich" (and (same? clean {:ziel "Tor"})
+                                                         "extras.width: 3 ist kein Text"])))
+(let [(clean problems) (cv.from-texts :extras {:goal "Tor" :cast_shadow "false"})]
+  (check "extras aus Text: Unterstrich gilt wie Bindestrich" (and (same? clean {:goal "Tor"})
                                                                  (same? problems ["extras: cast-shadow liest die Komponente look (dort angeben)"]))))
 (check "extras ergänzt nichts, kopiert" (let [given {:a "1"} full (cv.complete :extras given)] (and (same? full given) (not= full given))))
 

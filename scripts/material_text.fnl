@@ -147,8 +147,8 @@
 
 (local IMAGE-CHANNELS [:color :normal :rough :metal :emission :alpha])
 
-(fn value-problem [art text]
-  (case art
+(fn value-problem [value-type text]
+  (case value-type
     ;; Bildnamen aus Rezepten (recipe:…) schreibt nur der Übersetzer; in jedem Pfadfeld und Bildparameter einer
     ;; Datei sind sie eine Meldung (material_nodes.image-name?, dieselbe Stelle für Felder der Knoten).
     :path (when (catalog.image-name? text) catalog.RESERVED-NAME)
@@ -354,15 +354,15 @@
             (when (> index 1)
               (if part.key
                   (when (not schema.any)
-                    (let [art (if schema.pairs :pair
+                    (let [value-type (if schema.pairs :pair
                                   schema.params (when (part.key:find "^[%a_][%w_-]*$") :param-setting)
                                   (and schema.fields (. schema.fields part.key)))]
-                      (if (not art)
+                      (if (not value-type)
                           (do (when (and (= line.name "bake") (not (. retired-fields (.. "bake." part.key))))
                                 (set line.bad true))
                               (note-problem reading (or (. retired-fields (.. line.name "." part.key))
                                                     (.. line.name ": Feld " part.key " gibt es nicht"))))
-                          (let [problem (value-problem art part.value)]
+                          (let [problem (value-problem value-type part.value)]
                             (when problem
                               (set line.bad true)
                               (note-problem reading (.. line.name "." part.key ": " problem)))))))
@@ -382,12 +382,12 @@
         word (bare-word (. tokens 1))
         number (. tokens 2)
         given (and number (bare-word number))
-        fassung (and given (given:find "^%d+$") (tonumber given))]
+        file-version (and given (given:find "^%d+$") (tonumber given))]
     (when (not= word expected) (fail reading (.. "erwartet als erste Zeile " expected " 1")))
-    (when (not fassung) (fail reading (.. "erwartet " expected " <Fassung>")))
-    (when (or (< fassung 1) (> fassung version))
+    (when (not file-version) (fail reading (.. "erwartet " expected " <Fassung>")))
+    (when (or (< file-version 1) (> file-version version))
       (fail reading (.. "Fassung " given " kennt dieser Leser nicht (bis " version ")")))
-    (set document.version fassung)
+    (set document.version file-version)
     (set line.kind :head)
     (when (. tokens 3) (fail reading (.. "hinter " expected " 1 steht nichts")))))
 
@@ -656,11 +656,11 @@
                                   (.. line.node-kind ": Feld " field " gibt es nicht"))
                               (or (catalog.field-problem known value)
                                   (and (= field "period") (catalog.pattern-problem line.node-kind value))))))
-        (let [art (if schema.pairs :pair
+        (let [value-type (if schema.pairs :pair
                       schema.params (when (field:find "^[%a_][%w_-]*$") :param-setting)
                       (and schema.fields (. schema.fields field)))]
-          (if (not art) (or (. retired-fields (.. line-name "." field)) (.. line-name ": Feld " field " gibt es nicht"))
-              (value-problem art plain))))))
+          (if (not value-type) (or (. retired-fields (.. line-name "." field)) (.. line-name ": Feld " field " gibt es nicht"))
+              (value-problem value-type plain))))))
 
 (fn line-bad? [document line]
   "Ob die Zeile einen Wert trägt, den ihr Feld nicht zulässt (wie beim Lesen)."
@@ -689,8 +689,8 @@
     (when (and schema (not schema.any) (not schema.node) (not schema.wire) (not schema.pairs))
       (each [_ part (ipairs line.parts) &until bad]
         (when part.key
-          (let [art (and schema.fields (. schema.fields part.key))]
-            (when (and art (value-problem art part.value)) (set bad true))))))
+          (let [value-type (and schema.fields (. schema.fields part.key))]
+            (when (and value-type (value-problem value-type part.value)) (set bad true))))))
     (if (= line.name "bake")
         (or bad
             (accumulate [invalid false i part (ipairs line.parts) &until invalid]

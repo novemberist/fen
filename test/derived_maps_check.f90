@@ -35,9 +35,9 @@ program derived_maps_check
     p%lightmap_relief = 1.0_c_float
     bounded = p
     bounded%lightmap_relief = 0.0_c_float
-    call check('Relief allein teilt dieselben Kartenbytes/Keys',derived_key('bild',p)==derived_key('bild',bounded))
+    call check('Relief allein teilt dieselben Kartenbytes/Keys',derived_key('image',p)==derived_key('image',bounded))
     bounded%lightmap_occlusion = .false.
-    call check('Verdeckung hat eigenen Cachekey',derived_key('bild',p)/=derived_key('bild',bounded))
+    call check('Verdeckung hat eigenen Cachekey',derived_key('image',p)/=derived_key('image',bounded))
     bounded%lightmap_relief = ieee_value(0.0_c_float,ieee_quiet_nan)
     bounded = bounded_options(bounded)
     call check('Relief NaN schaltet aus',bounded%lightmap_relief==0.0_c_float)
@@ -117,7 +117,7 @@ program derived_maps_check
          .and. bounded%highpass==32 .and. bounded%rough_max==bounded%rough_min)
     bounded = p
     bounded%strength = nearest(p%strength,1.0_c_float)
-    call check('Cachekey trennt benachbarte Floatwerte',derived_key('bild',p)/=derived_key('bild',bounded))
+    call check('Cachekey trennt benachbarte Floatwerte',derived_key('image',p)/=derived_key('image',bounded))
     ! 512² überschreitet vier Stücke; Wrap, Filter, Hochpass, Varianz und Metallregel zusammen.
     deallocate(pixels)
     allocate(pixels(4,512,512))

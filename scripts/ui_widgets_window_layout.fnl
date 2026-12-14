@@ -535,7 +535,7 @@
         (table.insert tab-elements {:id tab-id :line line-id :label label-id :icon icon-id
                                     :symbol symbol :enabled enabled :text (or item.text "")})))
     (when opts.foot
-      (table.insert tree [:box {:id (.. prefix ".fuss") :style tab-role :selected true :hidden true
+      (table.insert tree [:box {:id (.. prefix ".foot") :style tab-role :selected true :hidden true
                                 :pointer {:ignore true}}]))
     (let [root (ui.build-under tree {:parent opts.parent :ids ids})
           entry {:root root :strip (. ids (.. prefix ".strip")) :body (. ids (.. prefix ".body"))
@@ -545,7 +545,7 @@
                  :tint-symbols opts.tint-symbols :selected-symbol-role (and opts.selected-symbol-role
                                                                           (engine.style-role opts.selected-symbol-role))
                  :symbol-role (engine.style-role :symbol)
-                 :foot (. ids (.. prefix ".fuss")) :foot-size (if opts.foot (if (= opts.foot true) 2 opts.foot) 0)}]
+                 :foot (. ids (.. prefix ".foot")) :foot-size (if opts.foot (if (= opts.foot true) 2 opts.foot) 0)}]
       (each [_ element (ipairs tab-elements)]
         (let [page (engine.element :box entry.body)]
           (engine.set-element-style page (or (engine.style-role (or opts.page-role :panel)) 0))

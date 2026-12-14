@@ -351,8 +351,8 @@ def copy_item(source, destination, ancestors=()):
     if source.is_dir():
         destination.mkdir(parents=True, exist_ok=True)
         for path in sorted(source.iterdir()):
-            # Blender-Dateien und Reste von Zwischendateien (<ziel>.<prozess>.<zähler>.neu) kommen nicht mit.
-            if path.suffix in {'.blend', '.blend1', '.neu'}:
+            # Blender-Dateien und Reste von Zwischendateien (<ziel>.<prozess>.<zähler>.new) kommen nicht mit.
+            if path.suffix in {'.blend', '.blend1'} or re.search(r'\.\d+\.new$', path.name):
                 continue
             copy_item(path, destination / path.name, (*ancestors, resolved))
     elif source.is_file():

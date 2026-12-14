@@ -130,7 +130,7 @@
   [home-z :runtime "Ausgangsort z" {:save false}]
   [target :runtime "Ziel: 0 Ausgangsort, 1 das andere Ende, dazwischen ein Spalt (open-to)" {:save false}]
   [wait :runtime "Restzeit des Halts" {:save false}]
-  [swing :angle 0 "Drehtür: Winkel, um den das Blatt aufschwingt; 0 fährt geradeaus" {:unit "Grad" :label "Schwenk" :save false}]
+  [swing :angle 0 "Drehtür: Winkel, um den das Blatt aufschwingt; 0 fährt geradeaus" {:unit "deg" :label "Schwenk" :save false}]
   [hinge-x :number 0 "Drehtür: Ort der Angel vom Ursprung der Entity (ihrem Ort) aus, entlang ihrer x-Achse, in Metern (nicht skaliert)" {:unit "m" :label "Angel x" :save false :only {:field "swing" :except [0]}}]
   [hinge-z :number 0 "Drehtür: Ort der Angel vom Ursprung der Entity (ihrem Ort) aus, entlang ihrer z-Achse, in Metern (nicht skaliert)" {:unit "m" :label "Angel z" :save false :only {:field "swing" :except [0]}}]
   [home-yaw :runtime "Drehung im Ausgangsort" {:save false}]

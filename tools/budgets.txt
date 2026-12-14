@@ -1,31 +1,30 @@
 # Budgets von Fen: jede Grenze, die der Prüflauf durchsetzt (tools/check_budgets.py, in jeder Stufe).
-# Senken darf jeder Block. Anheben verlangt im Commit die Zeile
-#   Budget: <name> <alt> -> <neu>, fen-intern <Eintrag>
+# Senken darf jeder Block. Anheben (auch eines Vorrats) verlangt im Commit die Zeile
+#   Budget: <name> <alt> -> <neu>, fen-intern <Eintrag>   (Vorrat: <name>.reserve)
 # und der Eintrag in fen-intern zitiert die Freigabe des Nutzers wörtlich (Hook tools/hooks/commit-msg).
 
-limit test_ratio 0.8          # Prüfung zu Engine (Bytes), gilt ab 200 KB Engine
-limit groups_full 150         # Gruppen im vollen Lauf
+limit test_ratio 0.29 reserve 0.15  # Prüfung zu Engine (Bytes), gilt ab 200 KB Engine
+limit groups_full 60 reserve 29  # Gruppen im vollen Lauf
 limit group_seconds 60        # Wanduhr je Gruppe
 limit scripts_per_group 3     # Drehbücher je Gruppe
-limit unit_tests 150          # Modultests, einzeln gezählt
+limit unit_tests 170 reserve 42  # Modultests, einzeln gezählt
 limit full_seconds 3000       # Summe der Gruppenzeiten im vollen Lauf (unter Messsperre)
 limit groups_daily 40         # Gruppen nur im Tageslauf
 limit daily_seconds 1500      # Summe der Gruppenzeiten nur im Tageslauf
 limit variant_groups 1        # Gruppen mit anderer Fenstergröße oder Skalierung (# Variants:)
-limit reference_kb 15360      # Referenzbilder test/reference
-limit assets_kb 122880        # Engine-Assets assets/
-limit topic_files 40          # Themendateien docs/intern
-limit topic_kb 400            # Themendateien zusammen
-limit claude_top_bytes 12288  # CLAUDE.md oben
+limit reference_kb 3978 reserve 2048  # Referenzbilder test/reference
+limit assets_kb 15194 reserve 8192  # Engine-Assets assets/
+limit topic_files 15 reserve 6  # Themendateien docs/intern
+limit topic_kb 64 reserve 25   # Themendateien zusammen
+limit claude_top_bytes 6845 reserve 2000  # CLAUDE.md oben
 limit claude_dir_bytes 6144   # CLAUDE.md je Verzeichnis
-limit python_tools 20         # Python-Werkzeuge unter tools/
-limit examples_kb 61440       # Assets und Dateien der Beispiele examples/
-limit tool_kb 400             # Werkzeuge (Klasse tool) zusammen; Werkzeuge, die eine Gruppe aufruft, zählen als Prüfung
+limit python_tools 15 reserve 4  # Python-Werkzeuge unter tools/
+limit examples_kb 30720 reserve 23110  # Assets und Dateien der Beispiele examples/
+limit tool_kb 265 reserve 60   # Werkzeuge (Klasse tool) zusammen; Werkzeuge, die eine Gruppe aufruft, zählen als Prüfung
 
-# Sperrklinke: Mit „on“ senkt der Wächter jedes Budget selbst auf Ist + 10 %, sobald der Ist-Wert mehr als 20 %
-# darunter liegt. Während des Umzugs (Schichten F1 bis F8) aus, sonst fielen die Grenzen auf den Stand der ersten
-# Schicht; eingeschaltet wird sie mit dem Abschluss von F8.
-ratchet off
+# Sperrklinke: Mit „on“ senkt der Wächter jedes Budget selbst auf Ist + 10 % + Vorrat, sobald es über 125 % des
+# Ist-Werts + Vorrat liegt. Der Vorrat („reserve“ in der Zeile, sonst 0) hält Platz für freigegebene Blöcke.
+ratchet on
 
 # Geschlossene Liste der Umgebungsvariablen, die Engine-Code liest (FEN_*). Prüfschalter (Fehler einspielen,
 # Referenzwege, langsame Geräte vortäuschen) gehören nicht in die Engine; eine neue Variable ist eine Budgetänderung.

@@ -174,16 +174,16 @@
 
 (fn walk [directory depth result]
   "Alle Dateien unter directory im Projekt (Pfade im Projekt), Ordner zuerst nach Namen wie die Verzeichnisliste;
-  ohne Pakete (package-folder?) und ohne Nebendateien mit der Endung .neu."
+  ohne Pakete (package-folder?) und ohne Nebendateien nach dem Muster `.<zahl>.new`."
   (let [info (project-info directory)]
     (when (and info (= info.kind :directory) (< depth MAX-DEPTH))
       (let [(listed _) (engine.list-directory directory)
             entries (if (and listed (package-folder? directory listed)) [] (or listed []))]
         (each [_ item (ipairs entries)]
           (let [path (.. directory "/" item.name)]
-            ;; Nebendateien (genaue Endung .neu: Austausch, Sicherungen, Sperre) gehören nicht zum Projekt.
+            ;; Nebendateien (Muster `.<zahl>.new`: Austausch, Sicherungen, Sperre) gehören nicht zum Projekt.
             (if (= item.kind :directory) (walk path (+ depth 1) result)
-                (and (= item.kind :file) (not= (item.name:sub -4) ".neu")) (table.insert result path)))))))
+                (and (= item.kind :file) (not (item.name:match "%.%d+%.new$"))) (table.insert result path)))))))
   result)
 
 (fn project-directories [settings]
@@ -599,7 +599,7 @@
   vollständigem Schreiben umbenannt; scheitert etwas (volle Platte, Rechte), bleibt kein halbes Ziel stehen. Ein
   vorhandenes Ziel wird nicht ersetzt. true oder nil und Grund."
   (set copy-counter (+ copy-counter 1))
-  (let [side (.. to "." copy-counter ".neu")]
+  (let [side (.. to "." copy-counter ".new")]
     (if (engine.file-info to) (values nil (t :ed.project_files.exists {:path to}))
         (let [(ok why) (copy-blocks from side)]
           (if (not ok) (do (os.remove side) (values nil why))

@@ -86,19 +86,19 @@ program obj_check
     call parse_obj(SQUARE, mesh, library, parts, error)
     call check("Datei ohne Flächen: Fehler", len(error) > 0)
 
-    call parse_mtl("newmtl Holz" // NL // "Kd 0.5 0.25 1" // NL // "map_Kd -s 1 1 1 holz.png" // NL // &
+    call parse_mtl("newmtl Holz" // NL // "Kd 0.5 0.25 1" // NL // "map_Kd -s 1 1 1 wood.png" // NL // &
                    "newmtl Glas" // NL // "Kd 0 0 1" // NL // "d 0.25" // NL // &
                    "newmtl Folie" // NL // "Tr 0.25" // NL, materials)
     call check("MTL: drei Materialien", size(materials) == 3)
     call check("MTL: Namen in Dateireihenfolge", materials(1)%name == "Holz" .and. materials(3)%name == "Folie")
-    call check("MTL: Textur ohne Optionen davor", materials(1)%texture == "holz.png")
+    call check("MTL: Textur ohne Optionen davor", materials(1)%texture == "wood.png")
     call check("MTL: Grundfarbe", close_to(materials(1)%base_color, [0.5, 0.25, 1.0]))
     call check("MTL: ohne d deckend", close_to([materials(1)%opacity], [1.0]))
     call check("MTL: d ist die Deckkraft", close_to([materials(2)%opacity], [0.25]) .and. len(materials(2)%texture) == 0)
     call check("MTL: Tr ist die Durchsichtigkeit", close_to([materials(3)%opacity], [0.75]))
     call parse_mtl("newmtl Glanz" // NL // "Ns 250" // NL // "newmtl Stumpf" // NL // "Ns 0" // NL // &
                    "newmtl Chrom" // NL // "Pr 0.2" // NL // "Pm 1.0" // NL // "Ns 900" // NL // &
-                   "newmtl Lampe" // NL // "Ke 2 1 0.5" // NL // "map_Bump -bm 1.0 kacheln.png" // NL, materials)
+                   "newmtl Lampe" // NL // "Ke 2 1 0.5" // NL // "map_Bump -bm 1.0 tiles.png" // NL, materials)
     call check("MTL: Ns 250 entspricht Rauheit 0,5", close_to([materials(1)%roughness], [0.5]))
     call check("MTL: Ns 0 ist ganz stumpf", close_to([materials(2)%roughness], [1.0]))
     call check("MTL: Pr geht Ns vor, auch wenn Ns später kommt", close_to([materials(3)%roughness], [0.2]))
@@ -106,7 +106,7 @@ program obj_check
                close_to([materials(1)%metallic], [0.0]))
     call check("MTL: Ke ist das Eigenleuchten", close_to(materials(4)%emissive, [2.0, 1.0, 0.5]))
     call check("MTL: map_Bump nennt die Normalenkarte, Optionen davor zählen nicht", &
-               materials(4)%normal_map == "kacheln.png" .and. len(materials(1)%normal_map) == 0)
+               materials(4)%normal_map == "tiles.png" .and. len(materials(1)%normal_map) == 0)
     call parse_mtl("", materials)
     call check("MTL: leere Datei ergibt keine Materialien", size(materials) == 0)
     ! nan, inf und Überlauf (1e999) sind keine Werte; die Zeile wird übergangen, die Vorgabe bleibt.

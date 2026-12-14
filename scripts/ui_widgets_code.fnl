@@ -1117,7 +1117,7 @@
       (add "replace" (fn [_button _action] (replace-one editor)))
       (add "all" (fn [_button _action] (replace-all editor)))
       (add "query" (fn [_field text] (set-query editor text)))
-      (add "ersatz" (fn [_field text] (set editor.search.replacement (or text ""))))
+      (add "replacement" (fn [_field text] (set editor.search.replacement (or text ""))))
       (add "case" (fn [toggle _action]
                      (set editor.search.case toggle.state.selected)
                      (set-query editor editor.search.query)))
@@ -1170,7 +1170,7 @@
                                         :on-change (.. prefix ".query")}))
     (set editor.replace (form.text-field {:keep-focus true :parent root :rect [(+ x 264) (+ y (panels.toolbar-height demand) (metrics.get :gap)) 250 (metrics.get :field-height)]
                                           :text "" :placeholder (t :w.code.replace) :font font :size size
-                                          :on-change (.. prefix ".ersatz")}))
+                                          :on-change (.. prefix ".replacement")}))
     (tset editor.buttons :back
           (basic.button {:parent root :rect [(+ x 522) (+ y (panels.toolbar-height demand) (metrics.get :gap)) 30 (metrics.get :field-height)] :text ""
                          :symbol "arrow-left" :symbol-size (metrics.get :icon-size-small) :on-click (.. prefix ".back")}))

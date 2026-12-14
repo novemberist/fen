@@ -120,9 +120,9 @@
   (let [sorted (editor-model.sort-entries entries)
         result []]
     (each [_ entry (ipairs sorted)]
-      ;; Nebendateien und -ordner mit der genauen Endung .neu (atomic_write, Nachbarordner von „Als Bild speichern“)
+      ;; Nebendateien und -ordner nach dem Muster `.<zahl>.new` (atomic_write, Nachbarordner von „Als Bild speichern“)
       ;; zeigt das Dock nicht.
-      (when (and (or (= entry.kind :directory) (= entry.kind :file)) (not= (entry.name:sub -4) ".neu"))
+      (when (and (or (= entry.kind :directory) (= entry.kind :file)) (not (entry.name:match "%.%d+%.new$")))
         (let [id (.. parent "/" entry.name)]
           (if (= entry.kind :directory)
               (table.insert result (folder-node id entry.name depth))

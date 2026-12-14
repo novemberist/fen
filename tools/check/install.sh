@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gruppe: Installation (build.sh install mit dem Programm des Prüflaufs): Beispiel und Editor starten über den Starter aus fremdem Verzeichnis, Bild gleich dem aus dem Checkout, Installation schreibgeschützt und unberührt, --version mit Commit und Profil, zweite Installation tauscht und behält die vorige; Gegenproben ohne Starter, mit anderem Schritt, ohne Installation
+# Gruppe: Installation (build.sh install mit dem Programm des Prüflaufs): Beispiel und Editor starten über den Starter aus fremdem Verzeichnis, Bild gleich dem aus dem Checkout, Installation schreibgeschützt und unberührt, --version mit Commit und Profil (unbekannt ohne PROFILE), zweite Installation tauscht und behält die vorige; Gegenproben ohne Starter, mit anderem Schritt, ohne Installation
 # Area: tools
 source tools/check/lib.sh
 export SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy FEN_UNATTENDED=1
@@ -67,11 +67,12 @@ if python3 tools/check/compare_png.py same "$dir/away/shot.png" "$dir/checkout_3
     fail "Bildvergleich unterscheidet Schritt 30 nicht von Schritt 60"
 fi
 
-expect "Installiert: " env PROFILE=debug ./build.sh install --prefix "$inst" --program "$FEN_MAIN"
+# Ohne PROFILE kennt build.sh das Profil eines übergebenen Programms nicht und behauptet keines.
+expect "Profil unbekannt" env -u PROFILE ./build.sh install --prefix "$inst" --program "$FEN_MAIN"
 second="$(readlink "$inst/current")"
 [ "$second" != "$first" ] || fail "zweite Installation hat current nicht getauscht"
 [ -x "$inst/$first/fen" ] || fail "zweite Installation hat die vorige entfernt"
-expect "fen 0.1.0 (Commit " "$inst/bin/fen" --version
+expect ", Profil unbekannt)" "$inst/bin/fen" --version
 # Eine dritte Installation entfernt die älteste und behält die vorige.
 expect "Installiert: " env PROFILE=debug ./build.sh install --prefix "$inst" --program "$FEN_MAIN"
 third="$(readlink "$inst/current")"

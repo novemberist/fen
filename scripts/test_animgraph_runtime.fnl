@@ -9,16 +9,16 @@
 (local model "assets/models/walker.glb")
 (local walk-text
   (.. "animgraph 1\nparameter speed number\nparameter jump trigger\n"
-      "graph main\n  node m machine=Bew\n  wire m output\n"
-      "machine Bew\n  state Stehen clip=Stehen\n  state Gehen clip=Gehen\n  state Laufen clip=Laufen\n"
-      "  state Springen clip=Springen loop=false\n"
-      "  transition from=* to=Springen when=\"jump\" fade=0.1\n"
-      "  transition from=Springen to=Stehen after=end fade=0.1\n"
-      "  transition from=Stehen to=Laufen when=\"speed > 3\" fade=0.18\n"
-      "  transition from=Stehen to=Gehen when=\"speed > 0.4\" fade=0.18\n"
-      "  transition from=Gehen to=Laufen when=\"speed > 3\" fade=0.18\n"
-      "  transition from=Gehen to=Stehen when=\"speed <= 0.4\" fade=0.18\n"
-      "  transition from=Laufen to=Stehen when=\"speed <= 0.4\" fade=0.18\n"))
+      "graph main\n  node m machine=Motion\n  wire m output\n"
+      "machine Motion\n  state Idle clip=Stehen\n  state Walk clip=Gehen\n  state Run clip=Laufen\n"
+      "  state Jump clip=Springen loop=false\n"
+      "  transition from=* to=Jump when=\"jump\" fade=0.1\n"
+      "  transition from=Jump to=Idle after=end fade=0.1\n"
+      "  transition from=Idle to=Run when=\"speed > 3\" fade=0.18\n"
+      "  transition from=Idle to=Walk when=\"speed > 0.4\" fade=0.18\n"
+      "  transition from=Walk to=Run when=\"speed > 3\" fade=0.18\n"
+      "  transition from=Walk to=Idle when=\"speed <= 0.4\" fade=0.18\n"
+      "  transition from=Run to=Idle when=\"speed <= 0.4\" fade=0.18\n"))
 (local state {:changes []})
 (var passed 0)
 (var failed 0)
@@ -51,32 +51,32 @@
   (graphs.each-animation-state-change
    (fn [entity machine from to] (when (= entity state.one) (table.insert state.changes (.. from ">" to)))))
   (when (= tick 2)
-    (check "die erste Wahl ist Stehen" (= (graphs.animation-state state.one :Bew) "Stehen"))
+    (check "die erste Wahl ist Idle" (= (graphs.animation-state state.one :Motion) "Idle"))
     (set state.still (leg-height state.one))
     (graphs.set-animation-parameter state.one :speed 1.2))
   (when (= tick 30)
-    (check "mit speed 1,2 geht sie" (= (graphs.animation-state state.one :Bew) "Gehen"))
+    (check "mit speed 1,2 geht sie" (= (graphs.animation-state state.one :Motion) "Walk"))
     (check "die Pose folgt dem Ablauf" (> (math.abs (- (leg-height state.one) state.still)) 0.001))
     (graphs.set-animation-parameter state.one :speed 5))
   (when (= tick 40)
-    (check "mit speed 5 läuft sie" (= (graphs.animation-state state.one :Bew) "Laufen"))
-    (check "die Wechsel werden gemeldet" (= (table.concat state.changes " ") "Stehen>Gehen Gehen>Laufen"))
+    (check "mit speed 5 läuft sie" (= (graphs.animation-state state.one :Motion) "Run"))
+    (check "die Wechsel werden gemeldet" (= (table.concat state.changes " ") "Idle>Walk Walk>Run"))
     (set state.saved (graphs.capture-animation-graph state.one))
     (check "restore trägt den Stand auf eine zweite Figur" (graphs.restore-animation-graph state.two state.saved))
     (check "mit Zustand und Parameter"
-           (and (= (graphs.animation-state state.two :Bew) "Laufen") (= (graphs.animation-parameter state.two :speed) 5)))
+           (and (= (graphs.animation-state state.two :Motion) "Run") (= (graphs.animation-parameter state.two :speed) 5)))
     (graphs.suspend-animation-graph state.two)
     (graphs.set-animation-parameter state.two :speed 0)
     (graphs.trigger-animation state.one :jump))
   (when (= tick 42)
-    (check "der Auslöser führt in den Sprung" (= (graphs.animation-state state.one :Bew) "Springen"))
+    (check "der Auslöser führt in den Sprung" (= (graphs.animation-state state.one :Motion) "Jump"))
     (graphs.set-animation-parameter state.one :speed 0))
   (when (= tick 200)
-    (check "nach dem Ende des Sprungs steht sie" (= (graphs.animation-state state.one :Bew) "Stehen"))
-    (check "die angehaltene Figur bleibt in ihrem Zustand" (= (graphs.animation-state state.two :Bew) "Laufen"))
+    (check "nach dem Ende des Sprungs steht sie" (= (graphs.animation-state state.one :Motion) "Idle"))
+    (check "die angehaltene Figur bleibt in ihrem Zustand" (= (graphs.animation-state state.two :Motion) "Run"))
     (graphs.resume-animation-graph state.two))
   (when (= tick 230)
-    (check "nach resume wechselt auch sie" (= (graphs.animation-state state.two :Bew) "Stehen"))
+    (check "nach resume wechselt auch sie" (= (graphs.animation-state state.two :Motion) "Idle"))
     (print (if (= failed 0) (.. "animgraph_runtime: alle " passed " Prüfungen bestanden")
                (.. "animgraph_runtime: " failed " Fehler")))
     (engine.quit)))

@@ -28,6 +28,11 @@ module validation_log
     integer, parameter :: SUMMARY_LENGTH = 200
     character(len=*), parameter :: SETTING = "VK_LAYER_LOG_FILENAME"
     character(len=*), parameter :: HEADER = "Validation "
+    ! Meldungen, deren Ursache in SDL3 liegt und die harmlos sind; sie zählen nicht. SDL legt jede 3D-Textur mit
+    ! VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT an (die Engine fordert es nicht) und setzt in Barrieren layerCount 1.
+    ! Ohne maintenance9 gilt die Barriere wie gewollt für alle Schichten; die Prüfschicht warnt nur vor der Deutung
+    ! unter maintenance9. Neu prüfen, sobald SDL maintenance9 einschaltet.
+    character(len=*), parameter :: SDL_KNOWN = "WARNING-VkImageSubresourceRange-layerCount-compatibility"
 
     type :: message_kind
         character(len=:), allocatable :: id, severity
@@ -307,6 +312,7 @@ contains
         if (len(id) == 0) return
         if (present(complete)) complete = .true.
         severity = named(line(len(HEADER) + 1:colon - 1))
+        if (id == SDL_KNOWN) return
 
         do i = 1, kind_count
             if (kinds(i)%id == id) then

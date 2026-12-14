@@ -371,7 +371,7 @@ def schema_properties(schema):
         if marker and not any(place.startswith(component['name'] + '.') for place, _ in table.get(marker, [])):
             table.setdefault(marker, []).append((component['name'] + ' (Kennzeichen)', None))
     for entry in schema.get('reserved', []):
-        table.setdefault(entry['property'], []).append(('reserviert', None))
+        table.setdefault(entry['property'], []).append(('reserved', None))
     return table
 
 

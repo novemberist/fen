@@ -196,19 +196,19 @@
     ;; Der Platz selbst nimmt keinen Treffer (er hat keine Trefferangabe); `:pointer {:ignore true}` darf hier nicht
     ;; stehen: „ignore“ macht den ganzen Teilbaum für den Zeiger unerreichbar (`ui_pointer.f90`), dann bekämen die
     ;; Kacheln kein HOVER.
-    (ui.build-under [:free {:id (.. prefix ".platz") :hidden true}]
+    (ui.build-under [:free {:id (.. prefix ".slot") :hidden true}]
                      {:parent view.content :ids ids})
-    (set slot.root (. ids (.. prefix ".platz")))
+    (set slot.root (. ids (.. prefix ".slot")))
     (ui.build-under [:box {:id (.. prefix ".header") :style :table-header :hidden true :pointer {:ignore true}}]
                      {:parent slot.root :ids ids})
     (set slot.header (. ids (.. prefix ".header")))
     ;; Der Gruppenkopf (Ordner der Suchtreffer) steht in der Textschrift der
     ;; Kacheln und gedämpft (Rolle :dim), nicht in der eingebauten Pixelschrift der Rolle :table-header.
-    (ui.build-under [:text {:id (.. prefix ".kopftitel") :text "" :style :dim :hidden true
+    (ui.build-under [:text {:id (.. prefix ".header-title") :text "" :style :dim :hidden true
                              :font view.font :size view.size :padding 0 :wrap false
                              :align-y :center :pointer {:ignore true}}]
                      {:parent slot.root :ids ids})
-    (set slot.header-text (. ids (.. prefix ".kopftitel")))
+    (set slot.header-text (. ids (.. prefix ".header-title")))
     (table.insert view.slots slot)
     slot))
 
@@ -225,10 +225,10 @@
         (do
           ;; Ohne eigenes Layout: Die Kinder sitzen auf ausdrücklichen Rechtecken (wie die Kachel mit Kleinbild);
           ;; eine Zeilenanordnung würde sie mit Breite 0 überstimmen.
-          (ui.build-under [:box {:id (.. tile-prefix ".kachel") :style :grid-cell :hidden true
+          (ui.build-under [:box {:id (.. tile-prefix ".tile") :style :grid-cell :hidden true
                                   :pointer {:hit true :drag true :cursor :pointer}}]
                            {:parent slot.root :ids ids})
-          (set tile.root (. ids (.. tile-prefix ".kachel")))
+          (set tile.root (. ids (.. tile-prefix ".tile")))
           (ui.build-under [:box {:id (.. tile-prefix ".image") :style :symbol-on-fill
                                   :pointer {:ignore true}}]
                            {:parent tile.root :ids ids})
@@ -255,10 +255,10 @@
           ;; kommt vom Zeiger.
           ;; Mit :symbol-tiles ohne Ruhefläche wie die Zellen der Liste (Rolle :grid-cell):
           ;; erst Überfahren und Auswahl zeichnen eine Fläche, wie die Kacheln im FileSystem von Godot.
-          (ui.build-under [:box {:id (.. tile-prefix ".kachel") :style (if view.symbol-tiles :grid-cell :tile)
+          (ui.build-under [:box {:id (.. tile-prefix ".tile") :style (if view.symbol-tiles :grid-cell :tile)
                                   :hidden true :padding 0 :pointer {:hit true :drag true :cursor :pointer}}]
                            {:parent slot.root :ids ids})
-          (set tile.root (. ids (.. tile-prefix ".kachel")))
+          (set tile.root (. ids (.. tile-prefix ".tile")))
           (ui.build-under [:box {:id (.. tile-prefix ".image") :height THUMB-H :style :tile
                                   :pointer {:ignore true}}]
                            {:parent tile.root :ids ids})
@@ -269,9 +269,9 @@
           ;; Mit :symbol-tiles steht der Name in einer eigenen Zeile (freies Element in Zeilenhöhe), senkrecht mittig darin
           ;; (Typografie: einzeilige Beschriftungen mittig in ihrem Kasten).
           (when view.symbol-tiles
-            (ui.build-under [:free {:id (.. tile-prefix ".namenzeile") :pointer {:ignore true}}]
+            (ui.build-under [:free {:id (.. tile-prefix ".name-row") :pointer {:ignore true}}]
                              {:parent tile.root :ids ids})
-            (set tile.name-row (. ids (.. tile-prefix ".namenzeile"))))
+            (set tile.name-row (. ids (.. tile-prefix ".name-row"))))
           (ui.build-under [:text {:id (.. tile-prefix ".name") :text "" :style (if view.symbol-tiles :grid-cell :tile)
                                    :wrap false :align-x :center :align-y :center :pointer {:ignore true}
                                    ;; Die Zellrolle bringt keine Schrift mit (wie die kompakte Zeile: ausdrücklich).
@@ -624,7 +624,7 @@
   "Kopfzeile der Liste mit Spalten: je Spalte ein Kasten der Rolle :table-header mit Text; nimmt Treffer (Sortieren)."
   (when (not view.columns-header)
     (let [ids view.ids
-          prefix (.. view.prefix ".spaltenkopf")
+          prefix (.. view.prefix ".column-header")
           header {:cells []}]
       (ui.build-under [:free {:id prefix :hidden true}] {:parent view.root :ids ids})
       (set header.root (. ids prefix))
@@ -846,7 +846,7 @@
         window-width (/ (pick-values 1 (pointer-units.window-pixels)) (pointer-units.unit-scale))
         shown (elide-end name (math.max 1 (math.min DRAG-LABEL-W (- window-width frame 2))) view)
         label-width (+ 2 (math.ceil (engine.text-width shown view.size view.font)))
-        prefix (.. view.prefix ".ziehbild")
+        prefix (.. view.prefix ".drag-image")
         (root ids) (ui.build [:box {:id prefix :owner :window :layer 7 :style :popup :padding 0 :rect [0 0 1 1]
                                     :pointer {:ignore true}}
                               [:box {:id (.. prefix ".symbol") :style :symbol :rect [0 0 1 1] :pointer {:ignore true}}]
@@ -1045,10 +1045,10 @@
     (set view.viewport (. ids (.. prefix ".scroll")))
     (ui.build-under [:free {:id (.. prefix ".content")}] {:parent view.viewport :ids ids})
     (set view.content (. ids (.. prefix ".content")))
-    (ui.build-under [:text {:id (.. prefix ".leer") :text (or opts.empty-label "") :style :dim :hidden true
+    (ui.build-under [:text {:id (.. prefix ".empty") :text (or opts.empty-label "") :style :dim :hidden true
                              :wrap true :pointer {:ignore true}}]
                      {:parent view.root :ids ids})
-    (set view.empty-text (. ids (.. prefix ".leer")))
+    (set view.empty-text (. ids (.. prefix ".empty")))
     (set view.search-callback (fn [_widget text] (set-query view text)))
     (scrollbar.attach {:target view.viewport :parent view.root})
     (table.insert (. (store) :views) view)

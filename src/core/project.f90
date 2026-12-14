@@ -13,7 +13,7 @@ module project
     private
 
     public :: game_project, read_project, set_game_root, asset_path, game_directory, save_directory, project_value
-    public :: project_default, background_fps_default
+    public :: project_default
     public :: set_workspace_root, workspace_directory, set_start_scene_override, pin_asset_generation
     public :: dev_key_rule, project_file_path, project_file_exists
     public :: asset_dependency_path, find_dependency_path, share_dependency_paths, asset_source_directory, is_symbolic_link
@@ -85,10 +85,6 @@ module project
     ! Vorgaben der Projektdatei, die read_project ohne Zeile setzt (auch project_default meldet sie von hier).
     character(len=*), parameter :: DEFAULT_TITLE = "Fen"
     character(len=*), parameter :: DEFAULT_SCRIPT = "scripts/main.fnl"
-    ! Vorgabe von background-fps für Anwendungen unter applications/ (Spiele: 0). Dieselbe Regel gilt beim Start
-    ! (app/main.f90) und im Einstellungsformular (project_default), deshalb steht sie hier an einer Stelle.
-    integer, parameter, public :: APPLICATION_BACKGROUND_FPS = 10
-
     ! Verzeichnis des Spiels ohne Schrägstrich am Ende; leer, wenn kein Spiel läuft.
     character(len=:), allocatable :: root
 
@@ -470,33 +466,6 @@ contains
         end select
     end function project_value
 
-    ! Liegt das Projektverzeichnis unmittelbar unter einem Verzeichnis applications? (gilt auch im Paket)
-    function in_applications(directory) result(yes)
-        character(len=*), intent(in) :: directory
-        logical :: yes
-
-        integer :: last, before, start
-
-        yes = .false.
-        last = len_trim(directory)
-        if (last == 0) return
-        before = index(directory(:last), "/", back=.true.)
-        if (before <= 1) return
-        start = index(directory(:before - 1), "/", back=.true.)
-        yes = directory(start + 1:before - 1) == "applications"
-    end function in_applications
-
-    ! Die wirksame Vorgabe von background-fps ohne Zeile in der Projektdatei: 10 für Anwendungen unter
-    ! applications/, sonst 0 (Spiele, Engine-Verzeichnis). Der Start (app/main.f90) und das Einstellungsformular
-    ! (project_default) fragen hier.
-    function background_fps_default(directory) result(fps)
-        character(len=*), intent(in) :: directory
-        integer :: fps
-
-        fps = 0
-        if (in_applications(directory)) fps = APPLICATION_BACKGROUND_FPS
-    end function background_fps_default
-
     ! Der wirksame Vorgabewert einer Angabe der Projektdatei, wenn keine Zeile sie nennt (Skript-API
     ! project-default, für das Einstellungsformular des Editors). Dieselbe Stelle wie die Vorgaben von read_project:
     ! die Initialisierung des Typs game_project. Die Zahlen -1 (nicht angegeben) und negativ (aus) werden dabei zu
@@ -537,11 +506,7 @@ contains
             write (number, '(i0)') max(0, defaults%max_fps)
             value = trim(number)
         case ("background-fps")
-            if (allocated(root)) then
-                write (number, '(i0)') background_fps_default(root)
-            else
-                write (number, '(i0)') 0
-            end if
+            write (number, '(i0)') max(0, defaults%background_fps)
             value = trim(number)
         case ("sharpening")
             ! Wie number-text im Formular: ganze Zahlen ohne Nachkommastellen.

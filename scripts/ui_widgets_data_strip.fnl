@@ -5,7 +5,7 @@
 ;;   (local strip (require :ui_widgets_data_strip))
 ;;   (local leiste (strip.create {:parent root :rect [20 20 400 40]
 ;;                                :items [{:symbol "save" :width 40 :on-click "sichern"}
-;;                                        {:text "Neu" :width 60 :on-click "neu"}]}))
+;;                                        {:text "Neu" :width 60 :on-click "new"}]}))
 ;;   (strip.scroll-to leiste 2)
 ;;
 ;; Rückrufe der Elemente sind Namen aus der Tabelle, die ui.step bekommt (F5); die Pfeile bedient das Modul.
@@ -174,7 +174,7 @@
         prefix (next-prefix)
         ids {}
         record {:prefix prefix :items [] :widths [] :callbacks nil :offset 0
-                :left-name (.. prefix ".links") :right-name (.. prefix ".rechts")
+                :left-name (.. prefix ".left") :right-name (.. prefix ".right")
                 :left-on nil :right-on nil :bridges-ok false :size (or opts.size (metrics.get :font-body))
                 :laid-x nil :laid-y nil :laid-w nil :laid-h nil}]
     (ensure-watches opts.parent)

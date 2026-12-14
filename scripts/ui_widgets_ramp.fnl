@@ -171,11 +171,11 @@
   :area (Fläche für den Wähler, Vorgabe [1280 720]) :style ({:interpolation :space}, Vorgabe linear in RGB)."
   (let [opts (or options {})
         (x y w h) (table.unpack (or opts.rect [0 0 240 52]))
-        prefix (form.next-prefix :rampe)
+        prefix (form.next-prefix :ramp)
         ids {}
         root-id (.. prefix ".root")
         bar-id (.. prefix ".bar")
-        drawing-id (.. prefix ".striche")
+        drawing-id (.. prefix ".strokes")
         strip (+ BAR-HEIGHT HANDLE-HEIGHT 2)
         ;; Die Farbeingabe hängt als Kind unter der Wurzel: Wer die Rampe entfernt oder ausblendet, räumt sie mit ab.
         ;; Als Geschwister der Wurzel bliebe sie stehen.
@@ -192,7 +192,7 @@
                                    :elements {root true bar true} :pointers {bar true}
                                    :pointer-base {bar {:hit true :drag true :capture true}}
                                    :on-change opts.on-change :on-drag opts.on-drag
-                                   :bridge (.. prefix ".farbe") :bridges [(.. prefix ".farbe")]
+                                   :bridge (.. prefix ".color") :bridges [(.. prefix ".color")]
                                    :chosen 1 :draws 0 :style opts.style})]
     (assert (ramp-model.valid? stops) "ui_widgets_ramp: keine gültige Rampe")
     (set record.stops (ramp-model.copy stops))

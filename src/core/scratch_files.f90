@@ -1,5 +1,5 @@
 ! Dateien ersetzen, ohne eine vorhandene zu zerstören: erst in eine eigene Nebendatei neben dem Ziel schreiben
-! (`<ziel>.<prozess>.<zähler>.neu`, ausschließlich angelegt; bei einem Zielnamen an der Längengrenze ein kurzer Name
+! (`<ziel>.<prozess>.<zähler>.new`, ausschließlich angelegt; bei einem Zielnamen an der Längengrenze ein kurzer Name
 ! im selben Verzeichnis), nach vollständigem Schreiben umbenennen. Bricht das
 ! Programm mitten im Schreiben ab (Signal, Absturz) oder scheitert das Schreiben (volle Platte: ENOSPC, Grenze der
 ! Dateigröße: EFBIG), bleibt die alte Datei Byte für Byte stehen. Zwei Schreiber teilen sich nie eine Nebendatei, und
@@ -74,7 +74,7 @@ contains
         do attempt = 1, 64
             scratch_serial = scratch_serial + 1
             write (serial_text, '(i0)') scratch_serial
-            short_name = "." // trim(process_text) // "." // trim(serial_text) // ".neu"
+            short_name = "." // trim(process_text) // "." // trim(serial_text) // ".new"
             if (base_length + len(short_name) > NAME_LIMIT) then
                 temporary = directory // short_name
             else

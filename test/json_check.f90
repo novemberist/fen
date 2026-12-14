@@ -24,7 +24,7 @@ program json_check
     call check("true und false", document%kind(document%member(root, "on")) == JSON_TRUE .and. &
                document%kind(document%member(root, "off")) == JSON_FALSE)
     call check("null", document%member(root, "nothing") /= 0 .and. document%kind(document%member(root, "nothing")) == JSON_NULL)
-    call check("fehlender Schlüssel liefert 0", document%member(root, "gibt-es-nicht") == 0)
+    call check("fehlender Schlüssel liefert 0", document%member(root, "does-not-exist") == 0)
     call check("Schlüssel muss ganz passen", document%member(root, "nam") == 0 .and. document%member(root, "names") == 0)
     call check("Vorgabewert bei fehlendem Knoten", document%integer_value(0, -1) == -1 .and. len(document%string(0)) == 0)
 
